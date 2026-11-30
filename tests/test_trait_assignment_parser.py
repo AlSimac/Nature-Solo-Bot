@@ -341,9 +341,12 @@ class TraitAssignmentParserTest(unittest.TestCase):
             "Species at the end of adaptation:",
             "Rani: hand=[]",
             "  S1 Evader (tree=PINK, size=1, population=3, traits=[Fast])",
+            "  S2 Glutton (tree=PINK, size=1, population=2, traits=[none])",
             "ROUND 1 - FEEDING",
             "  Rani: S1 Evader ate 3 food (1 plant, 0 meat, 2 bamboo); "
             "population 3 to 2",
+            "  Radwin: S2 Glutton ate 2 food (2 plant, 0 meat, 0 bamboo); "
+            "population 2 to extinct",
             "Watering hole after feeding: 0 plant, 0 bamboo",
             "ROUND 1 - SCORING",
             "    S1 bamboo food: 2 discarded",
@@ -359,6 +362,7 @@ class TraitAssignmentParserTest(unittest.TestCase):
         self.assertEqual(stats[("Fast",)].total_food, 1)
         self.assertEqual(stats[("Fast",)].total_plant_food, 1)
         self.assertEqual(stats[("Fast",)].total_bamboo_food, 0)
+        self.assertEqual(stats[()].total_food, 0)
 
     def test_counts_stored_bamboo_when_it_is_scored_at_game_end(self):
         log_lines = (
@@ -384,7 +388,7 @@ class TraitAssignmentParserTest(unittest.TestCase):
             "ROUND 2 - SCORING",
             "    S1 bamboo food: 1 scored",
             "    S1 stored bamboo food: 2 scored",
-            "    S1 scored food: 0 plant, 0 meat, 1 bamboo",
+            "    S1 scored food: 0 plant, 0 meat, 3 bamboo",
             "Winner: Rani",
         )
         with tempfile.TemporaryDirectory() as temporary_directory:
@@ -398,6 +402,32 @@ class TraitAssignmentParserTest(unittest.TestCase):
         self.assertEqual(stats[("Fast",)].total_food, 3)
         self.assertEqual(by_trait["Fast"][1].total_bamboo_food, 0)
         self.assertEqual(by_trait["Fast"][2].total_bamboo_food, 3)
+
+    def test_excludes_monophagous_food_types_without_exact_scored_food_line(self):
+        log_lines = (
+            "Players: Rani, Radwin",
+            "ROUND 1 - ADAPTATION",
+            "Species at the end of adaptation:",
+            "Rani: hand=[]",
+            "  S1 Evader (tree=PINK, size=1, population=3, traits=[Monophagous])",
+            "ROUND 1 - FEEDING",
+            "  Rani: S1 Evader ate 4 food (2 plant, 1 meat, 1 bamboo); "
+            "population 3 to 2",
+            "Watering hole after feeding: 0 plant, 0 bamboo",
+            "ROUND 1 - SCORING",
+            "    S1 bamboo food: 1 scored",
+            "Winner: Rani",
+        )
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            log_path = Path(temporary_directory) / "gamelog_2_monophagous.log"
+            log_path.write_text("\n".join(log_lines), encoding="utf-8")
+
+            stats = TraitAssignmentParser().parse_trait_combinations(temporary_directory)
+
+        self.assertEqual(stats[("Monophagous",)].total_food, 1)
+        self.assertEqual(stats[("Monophagous",)].total_plant_food, 0)
+        self.assertEqual(stats[("Monophagous",)].total_meat_food, 0)
+        self.assertEqual(stats[("Monophagous",)].total_bamboo_food, 1)
 
 
 if __name__ == "__main__":

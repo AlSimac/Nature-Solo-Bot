@@ -102,6 +102,21 @@ def _analysis_directories(selected_folder: str) -> tuple[Path, Path]:
     return selected_directory, selected_directory.parent / "analysis"
 
 
+def _latest_simulations_directory(output_folder: str | Path) -> Path | None:
+    """Find the simulations folder belonging to the newest timestamped run."""
+    output_directory = Path(output_folder).expanduser().resolve()
+    if not output_directory.is_dir():
+        return None
+
+    run_directories = [
+        directory
+        for directory in output_directory.iterdir()
+        if directory.is_dir() and (directory / "simulations").is_dir()
+    ]
+    latest_run = max(run_directories, key=lambda directory: directory.name, default=None)
+    return latest_run / "simulations" if latest_run is not None else None
+
+
 class GameSetupWindow:
     """Collect game settings and run the requested batch."""
 
@@ -270,7 +285,16 @@ class GameSetupWindow:
         ttk.Label(container, text="Simulation folder").grid(
             row=0, column=0, sticky=tk.W, padx=(0, 12), pady=4
         )
-        self.analysis_directory = tk.StringVar(value="")
+        latest_simulations_directory = _latest_simulations_directory(
+            self.output_directory.get()
+        )
+        self.analysis_directory = tk.StringVar(
+            value=(
+                str(latest_simulations_directory)
+                if latest_simulations_directory is not None
+                else ""
+            )
+        )
         ttk.Entry(container, textvariable=self.analysis_directory).grid(
             row=0, column=1, sticky=tk.EW, pady=4
         )
@@ -559,6 +583,7 @@ class GameSetupWindow:
                     self.run_button.configure(state=tk.NORMAL)
                     self.run_analysis_button.configure(state=tk.NORMAL)
                     self.progress.set(completed)
+                    self.analysis_directory.set(str(detail))
                     self.status.set(f"Saved {completed} game logs to {detail}")
         self.root.after(100, self._check_results)
 

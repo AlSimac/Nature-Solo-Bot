@@ -1,8 +1,9 @@
 import unittest
 from unittest.mock import patch
 
-from src.nature_solo_bot.engine.game_engine import GameEngine
+from src.nature_solo_bot.analysis.game_logger import GameLogger
 from src.nature_solo_bot.const import BAMBOO, MEAT, PLANT
+from src.nature_solo_bot.engine.game_engine import GameEngine
 from src.nature_solo_bot.game.model.card import Card
 from src.nature_solo_bot.game.model.hunter_card import HunterCard
 from src.nature_solo_bot.game.model.modules import BAMBOO_GROVE
@@ -10,7 +11,8 @@ from src.nature_solo_bot.game.model.player import Player
 from src.nature_solo_bot.game.model.solo_species import SoloSpecies
 from src.nature_solo_bot.game.model.species import Species, TreeColor
 from src.nature_solo_bot.game.model.state import GamePhase, GameState
-from src.nature_solo_bot.game.model.trait_cards import LONG_DIGESTION
+from src.nature_solo_bot.game.model.trait_card import TraitCard
+from src.nature_solo_bot.game.model.trait_cards import LONG_DIGESTION, MONOPHAGOUS
 from src.nature_solo_bot.game.rules.scoring import ScoringRules
 
 
@@ -184,6 +186,30 @@ class ScoringPhaseTest(unittest.TestCase):
         self.assertEqual(long_digestion.stored_food[BAMBOO], 0)
         self.assertNotIn(long_digestion, species.trait_cards)
         self.assertEqual(state.players[0].score, 2)
+
+    def test_logger_reports_only_food_scored_after_bamboo_rules(self):
+        engine, state = self._create_engine_with_players(modules=[BAMBOO_GROVE])
+        monophagous = Species(SoloSpecies(), round_created=1)
+        monophagous.add_trait_card(TraitCard(MONOPHAGOUS), max_traits=state.max_traits)
+        monophagous.plant_food = 2
+        monophagous.meat_food = 1
+        monophagous.bamboo_food = 3
+        regular = Species(SoloSpecies(), round_created=1)
+        regular.plant_food = 2
+        regular.meat_food = 1
+        regular.bamboo_food = 3
+        state.players[0].species.extend([monophagous, regular])
+
+        logger = GameLogger()
+        logger._state = state
+        logger._original_scoring = lambda: ScoringRules.score_round(state, engine.rng)
+        logger.species_ids = {monophagous: "S1", regular: "S2"}
+
+        logger._trace_scoring()
+
+        self.assertIn("    S1 scored food: 0 plant, 0 meat, 3 bamboo", logger.lines)
+        self.assertIn("    S2 scored food: 2 plant, 1 meat, 0 bamboo", logger.lines)
+        self.assertEqual(state.players[0].score, 6)
 
 
 if __name__ == "__main__":

@@ -343,15 +343,6 @@ class GameLogger:
             for player in self.state.players
             for species in player.species
         }
-        before_stored_bamboo = {
-            species: sum(
-                card.stored_food[BAMBOO]
-                for card in species.trait_cards
-                if card.trait.effect_id == LONG_DIGESTION.effect_id
-            )
-            for player in self.state.players
-            for species in player.species
-        }
         self.write(f"\nROUND {self.state.current_round} - SCORING")
         self._original_scoring()
         for player in self.state.players:
@@ -370,13 +361,21 @@ class GameLogger:
             )
             for species in player.species:
                 bamboo_food = before_food[species][BAMBOO]
+                trait_ids = {
+                    card.trait.effect_id for card in before_species[species][1]
+                }
+                long_digestion_cards = [
+                    card
+                    for card in before_species[species][1]
+                    if card.trait.effect_id == LONG_DIGESTION.effect_id
+                ]
                 if bamboo_food:
-                    trait_ids = {
-                        card.trait.effect_id for card in before_species[species][1]
-                    }
                     if MONOPHAGOUS.effect_id in trait_ids:
                         bamboo_outcome = "scored"
-                    elif LONG_DIGESTION.effect_id in trait_ids:
+                    elif (
+                        long_digestion_cards
+                        and long_digestion_cards[0] in species.trait_cards
+                    ):
                         bamboo_outcome = (
                             "scored"
                             if self.state.current_round == self.state.total_rounds
@@ -388,18 +387,17 @@ class GameLogger:
                         f"    {self.species_id(species)} bamboo food: "
                         f"{bamboo_food} {bamboo_outcome}"
                     )
-                if (
-                    self.state.current_round == self.state.total_rounds
-                    and before_stored_bamboo[species]
-                ):
+                scored_stored_bamboo = sum(
+                    card.stored_food[BAMBOO]
+                    for card in species.trait_cards
+                    if card.trait.effect_id == LONG_DIGESTION.effect_id
+                )
+                if self.state.current_round == self.state.total_rounds and scored_stored_bamboo:
                     self.write(
                         f"    {self.species_id(species)} stored bamboo food: "
-                        f"{before_stored_bamboo[species]} scored"
+                        f"{scored_stored_bamboo} scored"
                     )
 
-                trait_ids = {
-                    card.trait.effect_id for card in before_species[species][1]
-                }
                 scored_plant = before_food[species][PLANT]
                 scored_meat = before_food[species][MEAT]
                 scored_bamboo = before_food[species][BAMBOO]
@@ -408,14 +406,9 @@ class GameLogger:
                         scored_plant = 0
                         scored_meat = 0
                     else:
-                        scored_bamboo = (
-                            before_food[species][BAMBOO]
-                            if (
-                                LONG_DIGESTION.effect_id in trait_ids
-                                and self.state.current_round == self.state.total_rounds
-                            )
-                            else 0
-                        )
+                        scored_bamboo = 0
+                    if self.state.current_round == self.state.total_rounds:
+                        scored_bamboo += scored_stored_bamboo
                 self.write(
                     f"    {self.species_id(species)} scored food: "
                     f"{scored_plant} plant, {scored_meat} meat, "

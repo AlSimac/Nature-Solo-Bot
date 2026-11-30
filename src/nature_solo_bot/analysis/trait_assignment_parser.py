@@ -181,12 +181,13 @@ class TraitAssignmentParser:
         self,
         folder: str | Path,
     ) -> dict[str, dict[int, TraitRoundFoodStats]]:
-        """Aggregate trait-bearing species and their food eaten, by round.
+        """Aggregate trait-bearing species and their scored food, by round.
 
         A species qualifies if it has one or more copies of a trait on its
-        board at the end of adaptation.         Food is summed across that species' plant, meat, and bamboo food actions
-        in the same round. Qualifying species that
-        eat no food are included in the average with a food total of zero.
+        board at the end of adaptation. Food is summed across that species'
+        scored plant, meat, and bamboo food in the same round. Qualifying
+        species that score no food are included in the average with a food
+        total of zero.
         """
         directory = Path(folder)
         if not directory.is_dir():
@@ -358,6 +359,7 @@ class TraitAssignmentParser:
             food_by_species = TraitAssignmentParser._read_food_totals(
                 round_sections["FEEDING"],
                 round_sections.get("SCORING"),
+                traits_by_species,
             )
             for species_id, trait_names in traits_by_species.items():
                 for trait in trait_names:
@@ -412,6 +414,7 @@ class TraitAssignmentParser:
     def _read_food_totals(
         feeding_lines: list[str],
         scoring_lines: list[str] | None = None,
+        traits_by_species: dict[str, set[str]] | None = None,
     ) -> defaultdict[str, _FoodTotals]:
         food_by_species: defaultdict[str, _FoodTotals] = defaultdict(_FoodTotals)
         for line in feeding_lines:
@@ -428,9 +431,29 @@ class TraitAssignmentParser:
                     int(match.group("amount")),
                 )
 
+        exact_scores, stored_bamboo, discarded_bamboo = (
+            TraitAssignmentParser._read_scoring_food_totals(scoring_lines or [])
+        )
+        if exact_scores:
+            return defaultdict(_FoodTotals, exact_scores)
+        for species_id in discarded_bamboo:
+            food_by_species[species_id].bamboo = 0
+        for species_id, amount in stored_bamboo.items():
+            food_by_species[species_id].bamboo += amount
+        for species_id, trait_names in (traits_by_species or {}).items():
+            if "Monophagous" in trait_names:
+                food_by_species[species_id].plant = 0
+                food_by_species[species_id].meat = 0
+        return food_by_species
+
+    @staticmethod
+    def _read_scoring_food_totals(
+        scoring_lines: list[str],
+    ) -> tuple[dict[str, _FoodTotals], dict[str, int], set[str]]:
         exact_scores: dict[str, _FoodTotals] = {}
         stored_bamboo: dict[str, int] = {}
-        for line in scoring_lines or []:
+        discarded_bamboo: set[str] = set()
+        for line in scoring_lines:
             scored_match = _SCORED_FOOD_PATTERN.match(line)
             if scored_match is not None:
                 exact_scores[scored_match.group("species")] = _FoodTotals(
@@ -455,13 +478,8 @@ class TraitAssignmentParser:
             if species_id in exact_scores:
                 continue
             if bamboo_match.group("outcome") in ("discarded", "stored"):
-                food_by_species[species_id].bamboo = 0
-
-        for species_id, exact_score in exact_scores.items():
-            food_by_species[species_id] = exact_score
-        for species_id, amount in stored_bamboo.items():
-            food_by_species[species_id].bamboo += amount
-        return food_by_species
+                discarded_bamboo.add(species_id)
+        return exact_scores, stored_bamboo, discarded_bamboo
 
     @staticmethod
     def _read_species_states(
@@ -527,6 +545,10 @@ class TraitAssignmentParser:
             food_by_species = TraitAssignmentParser._read_food_totals(
                 round_sections["FEEDING"],
                 round_sections.get("SCORING"),
+                {
+                    species_id: set(combination)
+                    for species_id, (combination, _) in starting_species.items()
+                },
             )
 
             for species_id, (combination, starting_population) in starting_species.items():
@@ -604,9 +626,13 @@ class TraitAssignmentParser:
             surviving_species = TraitAssignmentParser._read_solo_species_states(
                 round_sections["FEEDING"]
             )
+            traits_by_species = TraitAssignmentParser._read_adaptation_traits(
+                round_sections["ADAPTATION"]
+            )
             food_by_species = TraitAssignmentParser._read_food_totals(
                 round_sections["FEEDING"],
                 round_sections.get("SCORING"),
+                traits_by_species,
             )
 
             for species_id, (solo_species, starting_population) in starting_species.items():

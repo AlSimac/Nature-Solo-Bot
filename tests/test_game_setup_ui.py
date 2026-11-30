@@ -9,6 +9,7 @@ from src.nature_solo_bot.cli.analyze_traits import run_analysis
 from src.nature_solo_bot.cli.game_setup_ui import (
     _DEFAULT_OUTPUT_FOLDER,
     _analysis_directories,
+    _latest_simulations_directory,
     _load_last_output_folder,
     _save_last_output_folder,
     _write_run_settings,
@@ -74,6 +75,28 @@ class GameSetupUiTest(unittest.TestCase):
         self.assertEqual(logs_from_simulations, simulations_folder.resolve())
         self.assertEqual(analysis, (run_folder / "analysis").resolve())
         self.assertEqual(analysis_from_simulations, (run_folder / "analysis").resolve())
+
+    def test_latest_simulations_directory_uses_newest_run(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            output_folder = Path(temporary_directory)
+            older_run = output_folder / "2026-11-25_19-58-41_222664"
+            newer_run = output_folder / "2026-11-26_19-58-41_222664"
+            (older_run / "simulations").mkdir(parents=True)
+            (newer_run / "simulations").mkdir(parents=True)
+            (output_folder / "not-a-run").mkdir()
+
+            latest_simulations = _latest_simulations_directory(output_folder)
+
+        self.assertEqual(latest_simulations, (newer_run / "simulations").resolve())
+
+    def test_latest_simulations_directory_is_none_without_runs(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            output_folder = Path(temporary_directory)
+            (output_folder / "not-a-run").mkdir()
+
+            latest_simulations = _latest_simulations_directory(output_folder)
+
+        self.assertIsNone(latest_simulations)
 
     def test_run_analysis_creates_each_selected_report(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
