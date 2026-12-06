@@ -469,6 +469,7 @@ class FeedingRules:
         )
         FeedingRules.remove_watering_hole_food(state, food_eaten, food_type)
 
+    # BAMBOO_GROVE
     @staticmethod
     def _forage_from_territorial(
         forager: Species,
