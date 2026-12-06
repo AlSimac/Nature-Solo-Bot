@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 
 from nature_solo_bot.const import BAMBOO, BAMBOO_GROVE, NATURE, PLANT
+from nature_solo_bot.game.model.minimodules import Minimodules
 
 from .card import Card
 from .player import Player
@@ -45,7 +46,10 @@ class GameState:
     """Stores a complete snapshot of a game at any moment in time."""
 
     def __init__(
-        self, difficulty: Difficulty = Difficulty.MEDIUM, modules: list[str] | None = None
+        self,
+        difficulty: Difficulty = Difficulty.MEDIUM,
+        modules: list[str] | None = None,
+        minimodules: list[str] | None = None,
     ) -> None:
         """Initialize a fresh game state."""
         # global settings
@@ -62,9 +66,10 @@ class GameState:
         self.players: list[Player] = []
         self.active_player_index: int = 0
         # decks
-        self.modules = list(modules or [])
         self.nature_deck: list[Card] = []
         self.nature_discard: list[Card] | None = []
+        self.modules = list(modules or [])
+        self.module_decks: dict[str, ModuleDeck] = {}
         # watering hole
         self.food_card: Card | None = None
         self.plant_per_round: int = 0
@@ -73,16 +78,20 @@ class GameState:
             PLANT: 0,
             BAMBOO: 0,
         }
-        # Modules
-        self.module_decks: dict[str, ModuleDeck] = {}
+        # Mini modules
+        self.minimodules = list(minimodules or [])
+
+        # ELEPHANT_GRAVEYARD
+        if Minimodules.ELEPHANT_GRAVEYARD in self.minimodules:
+            self.elephant_graveyard_meat = 0
 
         for module in self.modules:
             # BAMBOO_GROVE
             if module == BAMBOO_GROVE:
                 self.module_decks[module] = ModuleDeck()
-                self.bamboo_per_round: int = 0
                 self.bamboo_grove_deck = self.module_decks[module].deck
                 self.bamboo_grove_discard = self.module_decks[module].discard
+                self.bamboo_per_round: int = 0
 
             else:
                 raise ValueError(f"Unsupported game module: {module}")

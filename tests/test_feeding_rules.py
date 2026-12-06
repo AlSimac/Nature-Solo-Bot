@@ -31,6 +31,21 @@ from src.nature_solo_bot.game.rules.feeding import FeedingRules
 
 
 class FeedingRulesTest(unittest.TestCase):
+    def test_game_state_has_bamboo_food_key_without_bamboo_grove(self):
+        state = GameState()
+
+        self.assertEqual(state.watering_hole_food[BAMBOO], 0)
+
+    def test_elephant_graveyard_string_name_triggers_population_loss_food(self):
+        state = GameState(minimodules=["Elephant Graveyard"])
+        species = Species(solo_card=SoloSpecies(), round_created=1)
+        species.population = 2
+        player = Player(name="Elephant Graveyard test")
+
+        ActionApplier.kill_one_population(state, species, player)
+
+        self.assertEqual(state.elephant_graveyard_meat, 1)
+
     def test_bamboo_grove_discards_preferred_card_or_falls_back_to_other_deck(self):
         nature_card = SimpleNamespace(deck="nature", food_value=2)
         bamboo_card = SimpleNamespace(deck=BAMBOO_GROVE, food_value=3)

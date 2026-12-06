@@ -32,6 +32,7 @@ class GameEngine:
         seed: int | None = None,
         difficulty: Difficulty = Difficulty.MEDIUM,
         modules: list[str] | None = None,
+        minimodules: list[str] | None = None,
         *,
         promo_modules: Collection[str] | None = None,
         nature_promo: bool = False,
@@ -39,6 +40,7 @@ class GameEngine:
         self.seed = seed
         self.difficulty = difficulty
         self.modules = list(modules or [])
+        self.minimodules = list(minimodules or [])
         self.promo_modules = set(promo_modules or ())
         unsupported_promos = self.promo_modules.difference(self.modules)
         if unsupported_promos:
@@ -52,7 +54,9 @@ class GameEngine:
 
     def setup_game(self) -> GameState:
         """Set up the initial game state."""
-        state = GameState(difficulty=self.difficulty, modules=self.modules)
+        state = GameState(
+            difficulty=self.difficulty, modules=self.modules, minimodules=self.minimodules
+        )
         state.seed = self.seed
         # Instantiate two players for the game
         state.players = Player.init_two_players()

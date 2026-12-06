@@ -11,6 +11,7 @@ from nature_solo_bot.const import (
 from nature_solo_bot.game.model.card import Card
 from nature_solo_bot.game.model.species import Species
 from nature_solo_bot.game.model.trait_cards import MONOPHAGOUS
+from ..game.model.minimodules import Minimodules
 
 from ..game.model.player import Player
 from ..game.model.state import GameState
@@ -81,6 +82,9 @@ class ActionApplier:
         species.population -= 1
         species.lost_population += 1
         player.lost_population += 1
+
+        if Minimodules.ELEPHANT_GRAVEYARD in state.minimodules:
+            state.elephant_graveyard_meat += 1
 
         # Killing the last species triggers extinction
         if species.population == 0:

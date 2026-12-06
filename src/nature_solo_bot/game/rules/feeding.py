@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from random import Random
 
 from nature_solo_bot.const import BAMBOO, BAMBOO_GROVE, MEAT, NATURE, PLANT
+from nature_solo_bot.game.model.minimodules import Minimodules
 
 from ...engine.action_applier import ActionApplier
 from ..model.player import Player
@@ -56,13 +57,17 @@ class FeedingRules:
     ) -> None:
         """Feed or starve one species according to the solo feeding priority."""
         ordered_species = FeedingRules.choose_species_to_feed(state, active_player)
+
+        # skip the player if it passed already
         if not ordered_species:
             active_player.passing = True
             return
 
         successful_feeding = False
 
+        # main loop over the species that can feed
         for species in ordered_species:
+            # foragers feed first
             if not species.is_hunter:
                 # foragers check each available food type in order of priority
                 _, food_type = FeedingRules.food_type_eating_priorities(
@@ -119,8 +124,42 @@ class FeedingRules:
                 break
 
         if not successful_feeding:
+            # ELEPHANT_GRAVEYARD: feed the remaining hungry Scavenging species
+            if (
+                not successful_feeding
+                and Minimodules.ELEPHANT_GRAVEYARD in state.minimodules
+                and state.elephant_graveyard_meat > 0
+            ):
+                successful_feeding = FeedingRules.eat_from_elephant_graveyard(state, active_player)
+
+        if not successful_feeding:
             starving_species = FeedingRules.choose_species_to_starve(active_player)[0]
             FeedingRules.starve(state, starving_species, active_player)
+
+    @staticmethod
+    def eat_from_elephant_graveyard(state: GameState, active_player: Player) -> bool:
+        """
+        ELEPHANT GRAVEYARD
+        Eating from the elephant graveyard for Scanveging species
+        """
+        hungry_scavenging_species = [
+            species
+            for species in active_player.species
+            if species.is_hungry and SCAVENGING in species.traits
+        ]
+
+        if not hungry_scavenging_species:
+            successful_feeding = False
+
+        else:
+            # Eating from the EG is not a foraging or hunting, it's a separate feeding action
+            meat_eaten_from_graveyard = FeedingRules.eat(
+                hungry_scavenging_species[0], MEAT, 1, state.elephant_graveyard_meat
+            )
+            state.elephant_graveyard_meat -= meat_eaten_from_graveyard
+            successful_feeding = True
+
+        return successful_feeding
 
     # BAMBOO_GROVE
     @staticmethod
@@ -716,7 +755,7 @@ class FeedingRules:
         FeedingRules._trigger_trait_feeding(
             (species for player in event.state.players for species in player.species),
             SCAVENGING.effect_id,
-            2,
+            2 if not Minimodules.ELEPHANT_GRAVEYARD in event.state.minimodules else 1,
             MEAT,
         )
 
