@@ -13,16 +13,20 @@ __all__ = [
 ]
 
 NATURE = "nature"
+# BAMBOO_GROVE
 BAMBOO_GROVE = "bamboo_grove"
 
 PLANT = "plant_food"
 MEAT = "meat_food"
+# BAMBOO_GROVE
 BAMBOO = "bamboo_food"
 
 FOOD_VALUES = [1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4]
 NATURE_FOOD_VALUES = FOOD_VALUES
+# BAMBOO_GROVE
 BAMBOO_GROVE_FOOD_VALUES = [2, 2, 2, 3, 3, 3, 4, 4]
 
+# BAMBOO_GROVE
 FOOD_DISCARD_PRIORITIES = {
     True: (PLANT, MEAT, BAMBOO),
     False: (BAMBOO, PLANT, MEAT),

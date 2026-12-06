@@ -200,6 +200,7 @@ class PreparationRules:
                 discard_pile = state.nature_discard
 
             else:
+                # BAMBOO_GROVE
                 matching_modules = [
                     module
                     for module in state.modules

@@ -25,6 +25,7 @@ class ScoringRules:
             # adding food to score bags
             for species in active_player.species:
                 # In the case of Bamboo Grove, discard the unscorable food
+                # BAMBOO_GROVE
                 if BAMBOO_GROVE in state.modules:
                     if species.count_trait_instance(MONOPHAGOUS) > 0:
                         species.eaten_food = {
@@ -86,6 +87,7 @@ class ScoringRules:
 
     @staticmethod
     def store_food_on_long_digestion(species: Species) -> None:
+        # BAMBOO_GROVE
         for card in species.trait_cards:
             if card.trait.effect_id == LONG_DIGESTION.effect_id:
                 card.stored_food[BAMBOO] += species.bamboo_food

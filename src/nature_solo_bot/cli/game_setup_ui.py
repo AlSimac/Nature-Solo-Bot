@@ -5,7 +5,6 @@ from __future__ import annotations
 import threading
 import tkinter as tk
 from dataclasses import dataclass
-from datetime import datetime
 from pathlib import Path
 from queue import Empty, Queue
 from tkinter import filedialog, messagebox, ttk
@@ -30,6 +29,14 @@ _DIFFICULTIES = {
     "Medium": Difficulty.MEDIUM,
     "Hard": Difficulty.HARD,
     "Hardest": Difficulty.HARDEST,
+}
+
+_DIFFICULTY_NUMBERS = {
+    Difficulty.EASIEST: 1,
+    Difficulty.EASY: 2,
+    Difficulty.MEDIUM: 3,
+    Difficulty.HARD: 4,
+    Difficulty.HARDEST: 5,
 }
 
 
@@ -74,7 +81,7 @@ def _write_run_settings(
     )
     settings = (
         "# Simulation run settings\n\n"
-        f"- Run timestamp: `{run_directory.parent.name}`\n"
+        f"- Run folder: `{run_directory.parent.name}`\n"
         f"- Number of games: {game_count}\n"
         f"- Difficulty: {difficulty}\n"
         f"- Starting seed: {start_seed}\n"
@@ -103,18 +110,57 @@ def _analysis_directories(selected_folder: str) -> tuple[Path, Path]:
 
 
 def _latest_simulations_directory(output_folder: str | Path) -> Path | None:
-    """Find the simulations folder belonging to the newest timestamped run."""
+    """Find the simulations folder most recently updated by a game run."""
     output_directory = Path(output_folder).expanduser().resolve()
     if not output_directory.is_dir():
         return None
 
-    run_directories = [
-        directory
+    simulations_directories = [
+        directory / "simulations"
         for directory in output_directory.iterdir()
         if directory.is_dir() and (directory / "simulations").is_dir()
     ]
-    latest_run = max(run_directories, key=lambda directory: directory.name, default=None)
-    return latest_run / "simulations" if latest_run is not None else None
+    return max(
+        simulations_directories,
+        key=lambda directory: directory.stat().st_mtime,
+        default=None,
+    )
+
+
+def _module_trigram(module: str) -> str:
+    """Build a three-letter code from a module identifier."""
+    words = module.split("_")
+    if len(words) == 1:
+        return words[0][:3].upper()
+    return (words[0][:2] + words[1][:1]).upper()
+
+
+def _create_run_folder(
+    output_folder: Path,
+    modules: list[str],
+    difficulty: Difficulty,
+) -> Path:
+    """Create the next available run folder for the selected settings."""
+    output_folder.mkdir(parents=True, exist_ok=True)
+    module_codes = "_".join(_module_trigram(module) for module in modules) or "NAT"
+    prefix = f"Simulation_{module_codes}_diff{_DIFFICULTY_NUMBERS[difficulty]}_"
+
+    next_number = 1
+    for directory in output_folder.iterdir():
+        if not directory.is_dir() or not directory.name.startswith(prefix):
+            continue
+        suffix = directory.name.removeprefix(prefix)
+        if suffix.isdecimal():
+            next_number = max(next_number, int(suffix) + 1)
+
+    while True:
+        run_folder = output_folder / f"{prefix}{next_number}"
+        try:
+            run_folder.mkdir()
+        except FileExistsError:
+            next_number += 1
+            continue
+        return run_folder
 
 
 class GameSetupWindow:
@@ -420,11 +466,14 @@ class GameSetupWindow:
             if self._promo_vars[module].get()
         ]
         output_root = Path(output_folder).expanduser()
-        run_folder = output_root / datetime.now().strftime("%Y-%m-%d_%H-%M-%S_%f")
-        run_directory = run_folder / "simulations"
         try:
-            run_folder.mkdir(parents=True, exist_ok=False)
-            run_directory.mkdir(parents=True, exist_ok=False)
+            run_folder = _create_run_folder(
+                output_root,
+                modules,
+                _DIFFICULTIES[difficulty_name],
+            )
+            run_directory = run_folder / "simulations"
+            run_directory.mkdir()
             settings_path = _write_run_settings(
                 run_directory,
                 game_count=game_count,

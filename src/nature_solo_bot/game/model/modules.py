@@ -34,6 +34,7 @@ class ModuleDefinition:
         )
 
 MODULE_DEFINITIONS: dict[str, ModuleDefinition] = {
+    # BAMBOO_GROVE
     BAMBOO_GROVE: ModuleDefinition(
         traits=tuple(BAMBOO_GROVE_TRAITS),
         promo_traits=(LONG_DIGESTION, TERRITORIAL),

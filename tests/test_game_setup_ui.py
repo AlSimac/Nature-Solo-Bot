@@ -1,5 +1,6 @@
 """Tests for persisted desktop UI preferences."""
 
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,11 +10,13 @@ from src.nature_solo_bot.cli.analyze_traits import run_analysis
 from src.nature_solo_bot.cli.game_setup_ui import (
     _DEFAULT_OUTPUT_FOLDER,
     _analysis_directories,
+    _create_run_folder,
     _latest_simulations_directory,
     _load_last_output_folder,
     _save_last_output_folder,
     _write_run_settings,
 )
+from src.nature_solo_bot.game.model.state import Difficulty
 
 
 class GameSetupUiTest(unittest.TestCase):
@@ -37,7 +40,7 @@ class GameSetupUiTest(unittest.TestCase):
 
     def test_run_settings_are_written_in_parent_of_simulations_folder(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
-            run_folder = Path(temporary_directory) / "2026-11-25_21-03-04_451234"
+            run_folder = Path(temporary_directory) / "Simulation_BAG_diff4_1"
             simulations_folder = run_folder / "simulations"
             simulations_folder.mkdir(parents=True)
 
@@ -57,12 +60,13 @@ class GameSetupUiTest(unittest.TestCase):
         self.assertIn("- Difficulty: Hard", settings)
         self.assertIn("- Starting seed: 1", settings)
         self.assertIn("- Nature (Core) Promo cards: Enabled", settings)
+        self.assertIn("- Run folder: `Simulation_BAG_diff4_1`", settings)
         self.assertIn("- `bamboo_grove`", settings)
         self.assertIn(f"- Simulation logs folder: `{simulations_folder}`", settings)
 
-    def test_analysis_uses_timestamped_run_analysis_folder(self):
+    def test_analysis_uses_run_analysis_folder(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
-            run_folder = Path(temporary_directory) / "2026-11-25_19-58-41_222664"
+            run_folder = Path(temporary_directory) / "Simulation_BAG_diff3_1"
             simulations_folder = run_folder / "simulations"
             simulations_folder.mkdir(parents=True)
 
@@ -76,18 +80,24 @@ class GameSetupUiTest(unittest.TestCase):
         self.assertEqual(analysis, (run_folder / "analysis").resolve())
         self.assertEqual(analysis_from_simulations, (run_folder / "analysis").resolve())
 
-    def test_latest_simulations_directory_uses_newest_run(self):
+    def test_latest_simulations_directory_uses_most_recently_updated_run(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             output_folder = Path(temporary_directory)
-            older_run = output_folder / "2026-11-25_19-58-41_222664"
-            newer_run = output_folder / "2026-11-26_19-58-41_222664"
-            (older_run / "simulations").mkdir(parents=True)
-            (newer_run / "simulations").mkdir(parents=True)
+            older_simulations = (
+                output_folder / "Simulation_BAG_diff3_1" / "simulations"
+            )
+            newer_simulations = (
+                output_folder / "Simulation_NAT_diff4_1" / "simulations"
+            )
+            older_simulations.mkdir(parents=True)
+            newer_simulations.mkdir(parents=True)
+            os.utime(older_simulations, (1, 1))
+            os.utime(newer_simulations, (2, 2))
             (output_folder / "not-a-run").mkdir()
 
             latest_simulations = _latest_simulations_directory(output_folder)
 
-        self.assertEqual(latest_simulations, (newer_run / "simulations").resolve())
+        self.assertEqual(latest_simulations, newer_simulations.resolve())
 
     def test_latest_simulations_directory_is_none_without_runs(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
@@ -97,6 +107,36 @@ class GameSetupUiTest(unittest.TestCase):
             latest_simulations = _latest_simulations_directory(output_folder)
 
         self.assertIsNone(latest_simulations)
+
+    def test_run_folder_number_increments_per_module_and_difficulty(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            output_folder = Path(temporary_directory)
+
+            first = _create_run_folder(
+                output_folder,
+                ["bamboo_grove"],
+                Difficulty.HARD,
+            )
+            second = _create_run_folder(
+                output_folder,
+                ["bamboo_grove"],
+                Difficulty.HARD,
+            )
+            other_difficulty = _create_run_folder(
+                output_folder,
+                ["bamboo_grove"],
+                Difficulty.EASY,
+            )
+            core_only = _create_run_folder(
+                output_folder,
+                [],
+                Difficulty.MEDIUM,
+            )
+
+        self.assertEqual(first.name, "Simulation_BAG_diff4_1")
+        self.assertEqual(second.name, "Simulation_BAG_diff4_2")
+        self.assertEqual(other_difficulty.name, "Simulation_BAG_diff2_1")
+        self.assertEqual(core_only.name, "Simulation_NAT_diff3_1")
 
     def test_run_analysis_creates_each_selected_report(self):
         with tempfile.TemporaryDirectory() as temporary_directory:

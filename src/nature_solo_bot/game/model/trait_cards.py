@@ -52,6 +52,7 @@ AVID_FORAGER = Trait(
 )
 NATURE_TRAITS = [CLAWED, FAST, HORNED, OPPORTUNISTIC, PLATED, SCAVENGING, SOCIAL, TUSKED]
 # ----- Bamboo Grove Traits -----
+# BAMBOO_GROVE
 ARBOREAL = Trait(
     name="Arboreal",
     effect_id="arboreal",

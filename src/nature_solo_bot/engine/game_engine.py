@@ -68,6 +68,7 @@ class GameEngine:
         # Drawing a card from the deck for the watering hole plant
         state.food_card = self.draw_card(state.nature_deck, state.nature_discard)
 
+        # BAMBOO_GROVE
         if BAMBOO_GROVE in state.modules:
             state.plant_per_round = 0
             state.bamboo_per_round = state.food_card.food_value * state.number_players
@@ -113,6 +114,7 @@ class GameEngine:
             ) % self.state.number_players
 
         # Add plant food equal to the food value of the drawn card to the watering hole
+        # BAMBOO_GROVE
         if BAMBOO_GROVE in self.state.modules:
             self.state.watering_hole_bamboo += self.state.bamboo_per_round
 

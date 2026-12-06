@@ -25,6 +25,7 @@ class Species:
         self.round_created: int = round_created
         self.population: int = 1
         self.size: int = 1
+        # BAMBOO_GROVE
         self.eaten_food: dict[str, int] = {
             PLANT: 0,
             MEAT: 0,
@@ -50,6 +51,7 @@ class Species:
     def meat_food(self, value: int) -> None:
         self.eaten_food[MEAT] = value
 
+    # BAMBOO_GROVE
     @property
     def bamboo_food(self) -> int:
         return self.eaten_food[BAMBOO]
@@ -129,6 +131,7 @@ class Species:
             return False
 
         self.trait_cards.remove(card)
+        # BAMBOO_GROVE
         card.stored_food = {PLANT: 0, MEAT: 0, BAMBOO: 0}
         return True
 
@@ -143,7 +146,8 @@ class Species:
             old_card not in self.trait_cards
             or len(self.trait_cards) > max_traits
             or (new_card.trait.effect_id == AVID_FORAGER.effect_id and self.size > 2)
-            or (  # BAMBOO_GROVE
+            # BAMBOO_GROVE
+            or (
                 new_card.trait.effect_id == MONOPHAGOUS.effect_id and self.is_hunter
             )
         ):
@@ -151,6 +155,7 @@ class Species:
 
         card_index = self.trait_cards.index(old_card)
         self.trait_cards[card_index] = new_card
+        # BAMBOO_GROVE
         old_card.stored_food = {PLANT: 0, MEAT: 0, BAMBOO: 0}
         return True
 

@@ -32,6 +32,7 @@ class Card(TraitCard):
         trait: trait.Trait,
         solo_symbol: SymbolName,
         deck: str,
+        # BAMBOO_GROVE
         stored_food={PLANT: 0, MEAT: 0, BAMBOO: 0},
     ):
         """Initialize a card with a name, food value, and trait."""

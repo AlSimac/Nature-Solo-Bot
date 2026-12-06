@@ -69,6 +69,7 @@ class GameLogger:
         if symbol is not None:
             details.append(symbol.value)
         card_description = f"{name}[{'/'.join(details)}]" if details else str(name)
+        # BAMBOO_GROVE
         if getattr(card, "deck", NATURE) == BAMBOO_GROVE:
             return f"{card_description} (Bamboo Grove)"
         return card_description
@@ -83,6 +84,7 @@ class GameLogger:
         return None
 
     def watering_hole_description(self) -> str:
+        # BAMBOO_GROVE
         return (
             f"{self.state.watering_hole_plant} plant, "
             f"{self.state.watering_hole_bamboo} bamboo"
@@ -90,6 +92,7 @@ class GameLogger:
 
     def species_description(self, species: Species) -> str:
         traits = ", ".join(card.trait.name for card in species.trait_cards) or "none"
+        # BAMBOO_GROVE
         return (
             f"{self.species_id(species)} {species.solo_species.name} "
             f"(tree={species.tree_color.name}, size={species.size}, "
@@ -364,6 +367,7 @@ class GameLogger:
                 trait_ids = {
                     card.trait.effect_id for card in before_species[species][1]
                 }
+                # BAMBOO_GROVE
                 long_digestion_cards = [
                     card
                     for card in before_species[species][1]
@@ -401,6 +405,7 @@ class GameLogger:
                 scored_plant = before_food[species][PLANT]
                 scored_meat = before_food[species][MEAT]
                 scored_bamboo = before_food[species][BAMBOO]
+                # BAMBOO_GROVE
                 if BAMBOO_GROVE in self.state.modules:
                     if MONOPHAGOUS.effect_id in trait_ids:
                         scored_plant = 0
@@ -500,6 +505,7 @@ class GameLogger:
         self.write(f"Players: {', '.join(player.name for player in self.state.players)}")
         self.write(f"Rounds: {self.state.total_rounds}")
         self.write(f"First player: {self.state.players[self.state.first_player_index].name}")
+        # BAMBOO_GROVE
         self.write(
             f"Watering hole: {self.state.watering_hole_plant}; "
             f"plant added per round: {self.state.plant_per_round}; "

@@ -35,6 +35,7 @@ class ActionApplier:
         rng.shuffle(player.hand)
 
         # Bamboo Grove needs to be separated from the others
+        # BAMBOO_GROVE
         if BAMBOO_GROVE in state.modules:
             bamboo_cards = [card for card in player.hand if card.deck == BAMBOO_GROVE]
             other_cards = [card for card in player.hand if card.deck != BAMBOO_GROVE]
@@ -51,6 +52,7 @@ class ActionApplier:
         discard_pile: list[Card] = state.trait_discard_pile(discarded_card)
         discard_pile.insert(0, discarded_card)
 
+        # BAMBOO_GROVE
         if discarded_card.deck == BAMBOO_GROVE:
             state.watering_hole_bamboo += discarded_card.food_value
 
@@ -66,6 +68,7 @@ class ActionApplier:
         """Kill one population of a species"""
         # If the species is fully-fed, the killed population was carrying 1 food
         if species.total_food == species.population:
+            # BAMBOO_GROVE
             priorities = FOOD_DISCARD_PRIORITIES[species.count_trait_instance(MONOPHAGOUS) > 0]
 
             for food_type in priorities:

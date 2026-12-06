@@ -46,6 +46,7 @@ def _write_food_csv(
     writer,
     counts: dict[str, dict[int, TraitRoundFoodStats]],
 ) -> None:
+    # BAMBOO_GROVE
     writer.writerow(
         (
             "trait",
@@ -78,6 +79,7 @@ def _write_combination_csv(
     writer,
     counts: dict[tuple[str, ...], TraitCombinationStats],
 ) -> None:
+    # BAMBOO_GROVE
     writer.writerow(
         (
             "trait_combination",
@@ -118,6 +120,7 @@ def _write_solo_species_csv(
     writer,
     counts: dict[str, SoloSpeciesStats],
 ) -> None:
+    # BAMBOO_GROVE
     writer.writerow(
         (
             "solo_species",
@@ -162,6 +165,7 @@ def _print_assignment_counts(counts: dict[str, TraitAssignmentCounts]) -> None:
 def _print_food_counts(
     counts: dict[str, dict[int, TraitRoundFoodStats]],
 ) -> None:
+    # BAMBOO_GROVE
     print(
         "Trait | Round | Species with trait | Total food | Plant food | Meat food | "
         "Bamboo food | Average food"
@@ -179,6 +183,7 @@ def _print_food_counts(
 def _print_combination_counts(
     counts: dict[tuple[str, ...], TraitCombinationStats],
 ) -> None:
+    # BAMBOO_GROVE
     print(
         "Trait combination | Species-rounds present | Extinctions | Total food | "
         "Plant food | Meat food | Bamboo food | Average food/species-round | "
@@ -199,6 +204,7 @@ def _print_combination_counts(
 
 
 def _print_solo_species_counts(counts: dict[str, SoloSpeciesStats]) -> None:
+    # BAMBOO_GROVE
     print(
         "Solo species | Species-rounds present | Extinctions | Total food | "
         "Plant food | Meat food | Bamboo food | Average food/species-round | "

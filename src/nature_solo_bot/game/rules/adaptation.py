@@ -101,6 +101,7 @@ class AdaptationRules:
             if not candidate_assigned:
                 continue
 
+            # BAMBOO_GROVE
             if BAMBOO_GROVE in state.modules:
                 PreparationRules.discard_monophagous_if_hunter(candidate, state)
 

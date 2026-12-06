@@ -27,14 +27,20 @@ $env:PYTHONPATH = "src"
 Select the game count and difficulty, then choose any modules and their Promo
 cards. Nature Promo cards can be enabled separately. Use **Browse...** to
 choose the folder where game logs will be saved; the default is `output\Nature`.
-Each run creates a timestamped subfolder there, then saves game logs numbered
-in order under its `simulations` subfolder. A `run_settings.md` file beside
-that subfolder records the run configuration. The last chosen output folder is
-remembered for the next launch.
+Each run creates a subfolder named
+`Simulation_<module trigrams>_diff<difficulty>_<number>` there, then saves game
+logs numbered in order under its `simulations` subfolder. Module trigrams use
+the first two letters of the first word and the first letter of the next word
+(for example, `bamboo_grove` becomes `BAG`); core-only runs use `NAT`.
+Difficulty numbers range from 1 (easiest) to 5 (hardest), and the final number
+increments independently for each module-and-difficulty combination. A
+`run_settings.md` file beside the `simulations` subfolder records the run
+configuration. The last chosen output folder is remembered for the next launch.
 
-Use the **Analysis** tab to select a timestamped run folder (or its
-`simulations` subfolder), choose which reports to generate, and save the CSV
-reports under that run's `analysis` subfolder.
+The **Analysis** tab defaults to the most recently updated simulation run. You
+can also select a run folder (or its `simulations` subfolder), choose which
+reports to generate, and save the CSV reports under that run's `analysis`
+subfolder.
 
 Run this command from the repository root to simulate 1,000 games with the
 medium difficulty and no Promo cards. It writes one detailed `.log` file per

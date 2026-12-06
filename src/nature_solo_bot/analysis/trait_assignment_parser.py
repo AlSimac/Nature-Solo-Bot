@@ -417,6 +417,7 @@ class TraitAssignmentParser:
         traits_by_species: dict[str, set[str]] | None = None,
     ) -> defaultdict[str, _FoodTotals]:
         food_by_species: defaultdict[str, _FoodTotals] = defaultdict(_FoodTotals)
+        # BAMBOO_GROVE
         for line in feeding_lines:
             match = _FEEDING_SUMMARY_PATTERN.match(line)
             if match is not None:
@@ -451,6 +452,7 @@ class TraitAssignmentParser:
         scoring_lines: list[str],
     ) -> tuple[dict[str, _FoodTotals], dict[str, int], set[str]]:
         exact_scores: dict[str, _FoodTotals] = {}
+        # BAMBOO_GROVE
         stored_bamboo: dict[str, int] = {}
         discarded_bamboo: set[str] = set()
         for line in scoring_lines:

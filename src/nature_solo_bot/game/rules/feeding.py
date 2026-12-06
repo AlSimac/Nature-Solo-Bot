@@ -174,6 +174,7 @@ class FeedingRules:
         plant_available = FeedingRules.get_available_food(state, active_player, PLANT)
         available_food = plant_available, PLANT
 
+        # BAMBOO_GROVE
         if BAMBOO_GROVE in state.modules:
             bamboo_available = FeedingRules.get_available_food(state, active_player, BAMBOO)
 
@@ -259,6 +260,7 @@ class FeedingRules:
         food_type: str,
     ) -> str:
         """Switch to the other Bamboo Grove food type when the preferred type is exhausted."""
+        # BAMBOO_GROVE
         if BAMBOO_GROVE not in state.modules:
             return food_type
 
@@ -311,6 +313,7 @@ class FeedingRules:
         food_type: str = PLANT,
     ) -> int:
         """Project all forages and triggers, valuing each discarded card at three food."""
+        # BAMBOO_GROVE
         all_species = [species for player in state.players for species in player.species]
         simulated_species = {}
 
@@ -416,6 +419,7 @@ class FeedingRules:
     @staticmethod
     def get_available_food(state: GameState, active_player: Player, food_type: str = PLANT) -> int:
         """Calculate watering-hole food plus potential food from cards in hand."""
+        # BAMBOO_GROVE
         bamboo_grove_cards = sum(
             getattr(card, "deck", None) == BAMBOO_GROVE for card in active_player.hand
         )
@@ -684,6 +688,7 @@ class FeedingRules:
         if food_type == PLANT:
             species.plant_food += amount
 
+        # BAMBOO_GROVE
         elif food_type == BAMBOO:
             species.bamboo_food += amount
 
@@ -732,8 +737,9 @@ class FeedingRules:
         if possible_prey.defense_value > hunting_species.attack_value:
             is_valid = False
 
+        # BAMBOO_GROVE
         if any(trait.is_evasive for trait in possible_prey.traits) and (
-            hunting_species.count_trait_instance(STALKING) == 0  # BAMBOO_GROVE
+            hunting_species.count_trait_instance(STALKING) == 0
             or possible_prey.is_hungry
         ):
             # Cannot hunt a species with more Fast traits than itself

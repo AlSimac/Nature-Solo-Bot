@@ -68,6 +68,7 @@ class GameState:
         # watering hole
         self.food_card: Card | None = None
         self.plant_per_round: int = 0
+        # BAMBOO_GROVE
         self.watering_hole_food: dict[str, int] = {
             PLANT: 0,
             BAMBOO: 0,
@@ -76,6 +77,7 @@ class GameState:
         self.module_decks: dict[str, ModuleDeck] = {}
 
         for module in self.modules:
+            # BAMBOO_GROVE
             if module == BAMBOO_GROVE:
                 self.module_decks[module] = ModuleDeck()
                 self.bamboo_per_round: int = 0
@@ -105,6 +107,7 @@ class GameState:
     def watering_hole_plant(self, amount: int) -> None:
         self.watering_hole_food[PLANT] = amount
 
+    # BAMBOO_GROVE
     @property
     def watering_hole_bamboo(self) -> int:
         return self.watering_hole_food[BAMBOO]

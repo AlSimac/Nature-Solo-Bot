@@ -189,6 +189,7 @@ NATURE_SOLO_CARDS = [
     SCAVENGER,
 ]
 # ----- Bamboo Grove Solo Species -----
+# BAMBOO_GROVE
 CHI_CHI = SoloSpecies(
     name="Chi Chi",
     add_trait=[MONOPHAGOUS],
