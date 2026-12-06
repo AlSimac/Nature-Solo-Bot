@@ -1,8 +1,10 @@
 from collections.abc import Iterable
 from copy import copy
+from dataclasses import dataclass
 from random import Random
 
 from nature_solo_bot.const import BAMBOO, BAMBOO_GROVE, MEAT, NATURE, PLANT
+
 from ...engine.action_applier import ActionApplier
 from ..model.player import Player
 from ..model.species import Species
@@ -23,6 +25,25 @@ from ..model.trait_cards import (
     TERRITORIAL,
     TUSKED,
 )
+
+
+@dataclass(frozen=True)
+class _AfterForageEvent:
+    active_species: tuple[Species, ...]
+    forager: Species
+    plant_food_remaining: int
+    state: GameState
+    watering_hole_food: dict[str, int]
+    tusked_species: tuple[Species, ...] | None
+
+
+@dataclass(frozen=True)
+class _AfterHuntEvent:
+    active_species: tuple[Species, ...]
+    hunter: Species
+    plant_food_remaining: int
+    state: GameState
+    watering_hole_food: dict[str, int]
 
 
 class FeedingRules:
@@ -51,7 +72,7 @@ class FeedingRules:
                 if not FeedingRules._forage_once(state, active_player, species, food_type, rng):
                     continue
 
-                FeedingRules._trigger_after_forage(
+                FeedingRules._dispatch_after_forage(
                     active_player.species,
                     species,
                     state.watering_hole_food[PLANT],
@@ -72,7 +93,7 @@ class FeedingRules:
                     if not FeedingRules._forage_once(state, active_player, species, food_type, rng):
                         break
 
-                    FeedingRules._trigger_after_forage(
+                    FeedingRules._dispatch_after_forage(
                         active_player.species,
                         species,
                         state.watering_hole_food[PLANT],
@@ -87,20 +108,13 @@ class FeedingRules:
                 successful_feeding = True
 
                 # Triggering Scavenging
-                FeedingRules._trigger_trait_feeding(
-                    (species for player in state.players for species in player.species),
-                    SCAVENGING.effect_id,
-                    2,
-                    MEAT,
+                FeedingRules._dispatch_after_hunt(
+                    active_player.species,
+                    species,
+                    state.watering_hole_food[PLANT],
+                    state,
+                    state.watering_hole_food,
                 )
-
-                if state.watering_hole_food[PLANT] > 0:
-                    FeedingRules._trigger_trait_feeding(
-                        active_player.species,
-                        OPPORTUNISTIC.effect_id,
-                        2,
-                        MEAT,
-                    )
 
                 break
 
@@ -265,7 +279,7 @@ class FeedingRules:
             return food_type
 
         other_food_type = BAMBOO if food_type == PLANT else PLANT
-        
+
         if FeedingRules.get_available_food(state, player, food_type) > 0:
             return food_type
 
@@ -333,12 +347,8 @@ class FeedingRules:
         simulated_watering_hole_food = state.watering_hole_food.copy()
 
         remaining_cards_by_type = {
-            BAMBOO: sum(
-                getattr(card, "deck", None) == BAMBOO_GROVE for card in active_player.hand
-            ),
-            PLANT: sum(
-                getattr(card, "deck", None) != BAMBOO_GROVE for card in active_player.hand
-            ),
+            BAMBOO: sum(getattr(card, "deck", None) == BAMBOO_GROVE for card in active_player.hand),
+            PLANT: sum(getattr(card, "deck", None) != BAMBOO_GROVE for card in active_player.hand),
         }
 
         # Avid Forager gives the species an additional forage for each copy of the trait.
@@ -346,15 +356,13 @@ class FeedingRules:
             simulated_food_type = food_type
             if forager.count_trait_instance(MONOPHAGOUS) > 0:
                 bamboo_available = (
-                    simulated_watering_hole_food[BAMBOO]
-                    + 3 * remaining_cards_by_type[BAMBOO]
+                    simulated_watering_hole_food[BAMBOO] + 3 * remaining_cards_by_type[BAMBOO]
                 )
                 simulated_food_type = BAMBOO if bamboo_available > 0 else PLANT
 
             remaining_cards = remaining_cards_by_type[simulated_food_type]
             simulated_available_food = (
-                simulated_watering_hole_food[simulated_food_type]
-                + 3 * remaining_cards
+                simulated_watering_hole_food[simulated_food_type] + 3 * remaining_cards
             )
             territorial_fed = False
             food_eaten = 0
@@ -401,7 +409,7 @@ class FeedingRules:
                     MEAT,
                 )
 
-            FeedingRules._trigger_after_forage(
+            FeedingRules._dispatch_after_forage(
                 simulated_active_species,
                 simulated_forager,
                 simulated_watering_hole_food[PLANT],
@@ -471,9 +479,7 @@ class FeedingRules:
         ]
 
         food_types = (
-            (BAMBOO, PLANT)
-            if forager.count_trait_instance(MONOPHAGOUS) > 0
-            else (PLANT, BAMBOO)
+            (BAMBOO, PLANT) if forager.count_trait_instance(MONOPHAGOUS) > 0 else (PLANT, BAMBOO)
         )
         for food_type in food_types:
             available = sum(card.stored_food[food_type] for card in territorial_cards)
@@ -508,9 +514,7 @@ class FeedingRules:
         ]
 
         food_types = (
-            (BAMBOO, PLANT)
-            if forager.count_trait_instance(MONOPHAGOUS) > 0
-            else (PLANT, BAMBOO)
+            (BAMBOO, PLANT) if forager.count_trait_instance(MONOPHAGOUS) > 0 else (PLANT, BAMBOO)
         )
         for food_type in food_types:
             available = sum(card.stored_food[food_type] for card in territorial_cards)
@@ -611,7 +615,7 @@ class FeedingRules:
                 FeedingRules.eat(species, food_type, food_to_eat)
 
     @staticmethod
-    def _trigger_after_forage(
+    def _dispatch_after_forage(
         active_species: Iterable[Species],
         forager: Species,
         plant_food_remaining: int,
@@ -619,32 +623,101 @@ class FeedingRules:
         watering_hole_food: dict[str, int],
         tusked_species: Iterable[Species] | None = None,
     ) -> None:
-        """Method to handle the trait triggers happening after foraging."""
-        species_list = list(active_species)
+        """Dispatch the effects that listen for a completed forage."""
+        event = _AfterForageEvent(
+            active_species=tuple(active_species),
+            forager=forager,
+            plant_food_remaining=plant_food_remaining,
+            state=state,
+            watering_hole_food=watering_hole_food,
+            tusked_species=(tuple(tusked_species) if tusked_species is not None else None),
+        )
+        for handler in (
+            FeedingRules._on_after_forage_opportunistic,
+            FeedingRules._on_after_forage_folivore,
+            FeedingRules._on_after_forage_root_eating,
+        ):
+            handler(event)
 
-        if plant_food_remaining > 0:
+    @staticmethod
+    def _on_after_forage_opportunistic(event: _AfterForageEvent) -> None:
+        if event.plant_food_remaining > 0:
             FeedingRules._trigger_trait_feeding(
-                species_list,
+                event.active_species,
                 OPPORTUNISTIC.effect_id,
                 2,
                 MEAT,
             )
 
-        # BAMBOO_GROVE
-        if BAMBOO_GROVE in state.modules:
-            FeedingRules._trigger_trait_feeding(
-                (species for species in species_list if species is not forager),
-                FOLIVORE.effect_id,
-                1,
-                PLANT,
+    @staticmethod
+    def _on_after_forage_folivore(event: _AfterForageEvent) -> None:
+        if BAMBOO_GROVE not in event.state.modules:
+            return
+
+        FeedingRules._trigger_trait_feeding(
+            (species for species in event.active_species if species is not event.forager),
+            FOLIVORE.effect_id,
+            1,
+            PLANT,
+        )
+
+    @staticmethod
+    def _on_after_forage_root_eating(event: _AfterForageEvent) -> None:
+        if BAMBOO_GROVE not in event.state.modules:
+            return
+
+        tusked_species = event.tusked_species
+        if tusked_species is None:
+            tusked_species = tuple(
+                species for player in event.state.players for species in player.species
             )
 
-            if tusked_species is None:
-                tusked_species = (
-                    species for player in state.players for species in player.species
-                )
-                
-            FeedingRules._apply_root_eating(forager, watering_hole_food, tusked_species)
+        FeedingRules._apply_root_eating(
+            event.forager,
+            event.watering_hole_food,
+            tusked_species,
+        )
+
+    @staticmethod
+    def _dispatch_after_hunt(
+        active_species: Iterable[Species],
+        hunter: Species,
+        plant_food_remaining: int,
+        state: GameState,
+        watering_hole_food: dict[str, int],
+    ) -> None:
+        """Dispatch the effects that listen for a completed hunt."""
+        event = _AfterHuntEvent(
+            active_species=tuple(active_species),
+            hunter=hunter,
+            plant_food_remaining=plant_food_remaining,
+            state=state,
+            watering_hole_food=watering_hole_food,
+        )
+        for handler in (
+            FeedingRules._on_after_hunt_scavenging,
+            FeedingRules._on_after_hunt_opportunistic,
+        ):
+            handler(event)
+
+    @staticmethod
+    def _on_after_hunt_opportunistic(event: _AfterHuntEvent) -> None:
+        if event.plant_food_remaining > 0:
+            FeedingRules._trigger_trait_feeding(
+                event.active_species,
+                OPPORTUNISTIC.effect_id,
+                2,
+                MEAT,
+            )
+
+    @staticmethod
+    def _on_after_hunt_scavenging(event: _AfterHuntEvent) -> None:
+        FeedingRules._trigger_trait_feeding(
+            (species for player in event.state.players for species in player.species),
+            SCAVENGING.effect_id,
+            2,
+            MEAT,
+        )
 
     @staticmethod
     def _food_amount_to_eat(
@@ -739,8 +812,7 @@ class FeedingRules:
 
         # BAMBOO_GROVE
         if any(trait.is_evasive for trait in possible_prey.traits) and (
-            hunting_species.count_trait_instance(STALKING) == 0
-            or possible_prey.is_hungry
+            hunting_species.count_trait_instance(STALKING) == 0 or possible_prey.is_hungry
         ):
             # Cannot hunt a species with more Fast traits than itself
             if possible_prey.count_trait_instance(FAST) > hunting_species.count_trait_instance(

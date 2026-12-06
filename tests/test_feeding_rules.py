@@ -200,6 +200,26 @@ class FeedingRulesTest(unittest.TestCase):
         self.assertEqual(prey_scavenger.meat_food, 2)
         self.assertEqual(prey.population, 1)
 
+    def test_after_hunt_dispatches_scavenging_before_opportunistic(self):
+        state = GameState()
+        active_species = [Species(solo_card=SoloSpecies(), round_created=1)]
+        hunter = Species(solo_card=SoloSpecies(), round_created=1)
+
+        with patch.object(FeedingRules, "_trigger_trait_feeding") as trigger_trait:
+            FeedingRules._dispatch_after_hunt(
+                active_species,
+                hunter,
+                1,
+                state,
+                state.watering_hole_food,
+            )
+
+        triggered_traits = [call.args[1] for call in trigger_trait.call_args_list]
+        self.assertEqual(
+            triggered_traits,
+            [SCAVENGING.effect_id, OPPORTUNISTIC.effect_id],
+        )
+
     def test_each_scavenging_copy_triggers_independently(self):
         hunter_player = Player(name="Hunter")
         prey_player = Player(name="Prey")
