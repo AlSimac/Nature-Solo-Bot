@@ -137,17 +137,16 @@ totals. The report includes its number of species-round appearances,
 extinctions during feeding, total food by type, average food eaten per
 species-round, starting population, and population lost by the end of feeding.
 
-To compare game stats by winning and losing player, run:
+To compare game stats by outcome (winning, losing, or tied player), run:
 
 ```powershell
 .\.venv\Scripts\python.exe -m src.nature_solo_bot.cli.analyze_traits output\core\hardest --winner-loser --output output\core\hardest\player_position_stats.csv
 ```
 
-The columns aggregate the winning and losing player's stats. The first two
-rows count how often each was the initial first or second player; tied games
-are excluded from both columns. Remaining rows report scored food totals and
-plant/meat breakdowns, population given and lost, and species extinction
-rate. The most-played trait counts each copy present on each species at the
-end of adaptation once per round. Elephant Graveyard food and Bamboo scored
-rows are included when those modules appear in the logs. The desktop report
-selection also offers this comparison.
+The columns aggregate stats for winning, losing, and tied players. The first
+two rows count how often each occupied the initial first or second position.
+Remaining rows report scored food totals and plant/meat breakdowns, population
+given and lost, and species extinction rate. The most-played trait counts each
+copy present on each species at the end of adaptation once per round.
+Elephant Graveyard food and Bamboo scored rows are included when those modules
+appear in the logs. The desktop report selection also offers this comparison.

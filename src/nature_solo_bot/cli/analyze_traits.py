@@ -211,26 +211,40 @@ def _write_player_position_csv(
 ) -> None:
     winner = counts["winning_player"]
     loser = counts["losing_player"]
+    tied = counts["tied_player"]
     rows = [
-        ("First player", winner.first_player_count, loser.first_player_count),
-        ("Second player", winner.second_player_count, loser.second_player_count),
-        ("Total food scored", winner.total_food, loser.total_food),
-        ("Plant scored", winner.plant_food, loser.plant_food),
-        ("Meat scored", winner.meat_food, loser.meat_food),
+        (
+            "First player",
+            winner.first_player_count,
+            loser.first_player_count,
+            tied.first_player_count,
+        ),
+        (
+            "Second player",
+            winner.second_player_count,
+            loser.second_player_count,
+            tied.second_player_count,
+        ),
+        ("Total food scored", winner.total_food, loser.total_food, tied.total_food),
+        ("Plant scored", winner.plant_food, loser.plant_food, tied.plant_food),
+        ("Meat scored", winner.meat_food, loser.meat_food, tied.meat_food),
         (
             "Most played trait",
             _format_most_played_trait(winner),
             _format_most_played_trait(loser),
+            _format_most_played_trait(tied),
         ),
         (
             "Total population given",
             winner.total_population_given,
             loser.total_population_given,
+            tied.total_population_given,
         ),
         (
             "Total population lost",
             winner.total_population_lost,
             loser.total_population_lost,
+            tied.total_population_lost,
         ),
         (
             "Extinction rate",
@@ -238,6 +252,8 @@ def _write_player_position_csv(
             f"({winner.extinction_rate:.2%})",
             f"{loser.extinct_species}/{loser.total_species} "
             f"({loser.extinction_rate:.2%})",
+            f"{tied.extinct_species}/{tied.total_species} "
+            f"({tied.extinction_rate:.2%})",
         ),
     ]
     if includes_elephant_graveyard:
@@ -246,11 +262,14 @@ def _write_player_position_csv(
                 "Food from Elephant Graveyard",
                 winner.elephant_graveyard_food,
                 loser.elephant_graveyard_food,
+                tied.elephant_graveyard_food,
             )
         )
     if includes_bamboo_grove:
-        rows.append(("Bamboo scored", winner.bamboo_food, loser.bamboo_food))
-    writer.writerow(("metric", "winning_player", "losing_player"))
+        rows.append(
+            ("Bamboo scored", winner.bamboo_food, loser.bamboo_food, tied.bamboo_food)
+        )
+    writer.writerow(("metric", "winning_player", "losing_player", "tied_player"))
     writer.writerows(rows)
 
 
@@ -531,7 +550,7 @@ def main() -> int:
         "--player-positions",
         "--winner-loser",
         action="store_true",
-        help="compare player stats by winner and loser, with starting-position counts",
+        help="compare player stats by win, loss, or tie and starting position",
     )
     options = parser.parse_args()
 

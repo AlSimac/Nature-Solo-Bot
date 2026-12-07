@@ -333,15 +333,19 @@ class TraitAssignmentParser:
         totals = {
             "winning_player": PlayerOutcomeStats(),
             "losing_player": PlayerOutcomeStats(),
+            "tied_player": PlayerOutcomeStats(),
         }
         for log_path in log_paths:
             winner, first_player, player_stats = self._parse_player_outcome_log(
                 log_path
             )
-            if winner == "None":
-                continue
             for player, game_stats in player_stats.items():
-                outcome = "winning_player" if player == winner else "losing_player"
+                if winner == "None":
+                    outcome = "tied_player"
+                elif player == winner:
+                    outcome = "winning_player"
+                else:
+                    outcome = "losing_player"
                 self._merge_player_outcome_stats(
                     totals[outcome],
                     game_stats,

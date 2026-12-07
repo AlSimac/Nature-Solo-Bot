@@ -73,21 +73,28 @@ class TraitAssignmentParserTest(unittest.TestCase):
 
         winner = stats["winning_player"]
         loser = stats["losing_player"]
+        tied = stats["tied_player"]
         self.assertEqual((winner.first_player_count, winner.second_player_count), (0, 1))
         self.assertEqual((loser.first_player_count, loser.second_player_count), (1, 0))
+        self.assertEqual((tied.first_player_count, tied.second_player_count), (1, 1))
         self.assertEqual((winner.total_food, winner.elephant_graveyard_food), (2, 1))
         self.assertEqual((loser.total_food, loser.bamboo_food), (5, 2))
+        self.assertEqual((tied.total_food, tied.bamboo_food), (7, 2))
         self.assertEqual(winner.most_played_traits, [("Clawed", 4)])
         self.assertEqual(loser.most_played_traits, [("Fast", 3)])
+        self.assertEqual(sum(player.total_species for player in stats.values()), 4)
         self.assertEqual((winner.total_population_given, loser.total_population_given), (4, 2))
         self.assertEqual((winner.total_population_lost, loser.total_population_lost), (4, 1))
         self.assertEqual((winner.extinct_species, winner.total_species), (1, 1))
         self.assertEqual((loser.extinct_species, loser.total_species), (0, 1))
-        self.assertEqual(report_rows[0], ["metric", "winning_player", "losing_player"])
-        self.assertEqual(report_rows[1], ["First player", "0", "1"])
-        self.assertEqual(report_rows[2], ["Second player", "1", "0"])
-        self.assertIn(["Food from Elephant Graveyard", "1", "0"], report_rows)
-        self.assertIn(["Bamboo scored", "0", "2"], report_rows)
+        self.assertEqual(
+            report_rows[0],
+            ["metric", "winning_player", "losing_player", "tied_player"],
+        )
+        self.assertEqual(report_rows[1], ["First player", "0", "1", "1"])
+        self.assertEqual(report_rows[2], ["Second player", "1", "0", "1"])
+        self.assertIn(["Food from Elephant Graveyard", "1", "0", "1"], report_rows)
+        self.assertIn(["Bamboo scored", "0", "2", "2"], report_rows)
 
     def test_counts_assignments_by_winner_and_loser_recursively(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
