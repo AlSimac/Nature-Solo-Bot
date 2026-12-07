@@ -7,6 +7,7 @@ from unittest.mock import patch
 from ..const import BAMBOO, BAMBOO_GROVE, MEAT, NATURE, PLANT
 from ..engine.action_applier import ActionApplier
 from ..engine.game_engine import GameEngine
+from ..game.model.minimodules import Minimodules
 from ..game.model.player import Player
 from ..game.model.species import Species, TreeColor
 from ..game.model.state import GameState
@@ -42,6 +43,7 @@ class GameLogger:
         self._original_forage: Callable[..., None] | None = None
         self._original_hunt: Callable[..., bool] | None = None
         self._original_starve: Callable[..., None] | None = None
+        self._original_eat_from_graveyard: Callable[..., bool] | None = None
         self._original_trigger_trait_feeding: Callable[..., None] | None = None
         self._original_discard: Callable[..., None] | None = None
 
@@ -89,6 +91,14 @@ class GameLogger:
             f"{self.state.watering_hole_plant} plant, "
             f"{self.state.watering_hole_bamboo} bamboo"
         )
+
+    def _write_elephant_graveyard(self, timing: str | None = None) -> None:
+        if Minimodules.ELEPHANT_GRAVEYARD not in self.state.minimodules:
+            return
+        label = "Elephant Graveyard"
+        if timing is not None:
+            label += f" {timing}"
+        self.write(f"{label}: {self.state.elephant_graveyard_meat} meat")
 
     def species_description(self, species: Species) -> str:
         traits = ", ".join(card.trait.name for card in species.trait_cards) or "none"
@@ -194,6 +204,7 @@ class GameLogger:
             f"First player: {self.state.players[self.state.first_player_index].name}; "
             f"watering hole: {self.watering_hole_description()}"
         )
+        self._write_elephant_graveyard("after preparation")
         for player in self.state.players:
             self.player_board(player)
 
@@ -204,6 +215,7 @@ class GameLogger:
         self.write("Species at the end of adaptation:")
         for player in self.state.players:
             self.player_board(player)
+        self._write_elephant_graveyard("after adaptation")
 
     def _record_feeding_action(self, action: str) -> None:
         if self._feeding_actions is not None:
@@ -303,6 +315,19 @@ class GameLogger:
             f"{self.species_id(species)} starved ({before_population} -> {status})"
         )
 
+    def _trace_eat_from_graveyard(self, state: GameState, player: Player) -> bool:
+        assert self._original_eat_from_graveyard is not None
+        before_food = {species: species.meat_food for species in player.species}
+        successful = self._original_eat_from_graveyard(state, player)
+        for species, previous_food in before_food.items():
+            amount = species.meat_food - previous_food
+            if amount > 0:
+                self._record_feeding_action(
+                    f"{self.species_id(species)} ate {amount} meat food "
+                    "(Elephant Graveyard)"
+                )
+        return successful
+
     def _trace_discard(self, state: GameState, player: Player, rng, food_type: str) -> None:
         assert self._original_discard is not None
         previous_hand = list(player.hand)
@@ -323,8 +348,10 @@ class GameLogger:
         assert self._original_feeding is not None
         self.write(f"\nROUND {self.state.current_round} - FEEDING")
         self.write(f"Watering hole before feeding: {self.watering_hole_description()}")
+        self._write_elephant_graveyard("before feeding")
         self._original_feeding()
         self.write(f"Watering hole after feeding: {self.watering_hole_description()}")
+        self._write_elephant_graveyard("after feeding")
         for player in self.state.players:
             self.write(f"  {player.name} after feeding:")
             for species in player.species:
@@ -447,6 +474,7 @@ class GameLogger:
         self._original_forage = FeedingRules.forage
         self._original_hunt = FeedingRules.hunt
         self._original_starve = FeedingRules.starve
+        self._original_eat_from_graveyard = FeedingRules.eat_from_elephant_graveyard
         self._original_trigger_trait_feeding = FeedingRules._trigger_trait_feeding
         self._original_discard = ActionApplier.discard_card_for_watering_hole
 
@@ -476,6 +504,11 @@ class GameLogger:
             patch.object(FeedingRules, "starve", side_effect=self._trace_starve),
             patch.object(
                 FeedingRules,
+                "eat_from_elephant_graveyard",
+                side_effect=self._trace_eat_from_graveyard,
+            ),
+            patch.object(
+                FeedingRules,
                 "_trigger_trait_feeding",
                 side_effect=self._trace_trait_trigger,
             ),
@@ -502,6 +535,11 @@ class GameLogger:
             + (", ".join(sorted(engine.promo_modules)) if engine.promo_modules else "none")
         )
         self.write(f"Modules: {', '.join(engine.modules) if engine.modules else 'none'}")
+        self.write(
+            "Minimodules: "
+            + (", ".join(engine.minimodules) if engine.minimodules else "none")
+        )
+        self._write_elephant_graveyard()
         self.write(f"Players: {', '.join(player.name for player in self.state.players)}")
         self.write(f"Rounds: {self.state.total_rounds}")
         self.write(f"First player: {self.state.players[self.state.first_player_index].name}")

@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from ..experiments import BatchRunner
+from ..game.model.minimodules import Minimodules
 from ..game.model.modules import MODULE_DEFINITIONS
 from ..game.model.state import Difficulty
 
@@ -42,6 +43,13 @@ class RunExperiments:
             choices=tuple(MODULE_DEFINITIONS),
             metavar="MODULE",
             help="one or more game modules to include",
+        )
+        parser.add_argument(
+            "--minimodule",
+            nargs="+",
+            choices=tuple(minimodule.value for minimodule in Minimodules),
+            metavar="MINIMODULE",
+            help="one or more minimodules to include",
         )
         parser.add_argument(
             "--nature-promo",
@@ -82,12 +90,19 @@ class RunExperiments:
         )
         if options.module:
             default_output_path /= "+".join(options.module)
+        if options.minimodule:
+            minimodule_ids = [
+                Minimodules(minimodule).name.lower()
+                for minimodule in options.minimodule
+            ]
+            default_output_path /= "+".join(minimodule_ids)
         output_directory = options.output_dir or str(default_output_path)
         log_paths = BatchRunner(
             game_count=options.games,
             start_seed=options.start_seed,
             difficulty=difficulties[options.difficulty],
             modules=options.module,
+            minimodules=options.minimodule,
             promo_modules=options.module_promo,
             nature_promo=options.nature_promo,
         ).run(output_directory)

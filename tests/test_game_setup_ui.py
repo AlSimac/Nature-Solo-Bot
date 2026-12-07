@@ -52,6 +52,7 @@ class GameSetupUiTest(unittest.TestCase):
                 nature_promo=True,
                 promo_modules=["bamboo_grove"],
                 output_folder=Path(temporary_directory),
+                minimodules=["Elephant Graveyard"],
             )
             settings = settings_path.read_text(encoding="utf-8")
 
@@ -62,6 +63,7 @@ class GameSetupUiTest(unittest.TestCase):
         self.assertIn("- Nature (Core) Promo cards: Enabled", settings)
         self.assertIn("- Run folder: `Simulation_BAG_diff4_1`", settings)
         self.assertIn("- `bamboo_grove`", settings)
+        self.assertIn("- `Elephant Graveyard`", settings)
         self.assertIn(f"- Simulation logs folder: `{simulations_folder}`", settings)
 
     def test_analysis_uses_run_analysis_folder(self):
@@ -132,11 +134,25 @@ class GameSetupUiTest(unittest.TestCase):
                 [],
                 Difficulty.MEDIUM,
             )
+            module_with_minimodule = _create_run_folder(
+                output_folder,
+                ["bamboo_grove"],
+                Difficulty.HARD,
+                ["Elephant Graveyard"],
+            )
+            minimodule_only = _create_run_folder(
+                output_folder,
+                [],
+                Difficulty.MEDIUM,
+                ["Elephant Graveyard"],
+            )
 
         self.assertEqual(first.name, "Simulation_BAG_diff4_1")
         self.assertEqual(second.name, "Simulation_BAG_diff4_2")
         self.assertEqual(other_difficulty.name, "Simulation_BAG_diff2_1")
         self.assertEqual(core_only.name, "Simulation_NAT_diff3_1")
+        self.assertEqual(module_with_minimodule.name, "Simulation_BAG_ELG_diff4_1")
+        self.assertEqual(minimodule_only.name, "Simulation_NAT_ELG_diff3_1")
 
     def test_run_analysis_creates_each_selected_report(self):
         with tempfile.TemporaryDirectory() as temporary_directory:

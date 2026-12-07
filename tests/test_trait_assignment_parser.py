@@ -1,10 +1,12 @@
 """Tests for counting trait assignments in game logs."""
 
+import csv
 import tempfile
 import unittest
 from pathlib import Path
 
 from src.nature_solo_bot.analysis import TraitAssignmentParser
+from src.nature_solo_bot.cli.analyze_traits import run_analysis
 
 
 class TraitAssignmentParserTest(unittest.TestCase):
@@ -428,6 +430,91 @@ class TraitAssignmentParserTest(unittest.TestCase):
         self.assertEqual(stats[("Monophagous",)].total_plant_food, 0)
         self.assertEqual(stats[("Monophagous",)].total_meat_food, 0)
         self.assertEqual(stats[("Monophagous",)].total_bamboo_food, 1)
+
+    def test_food_reports_include_eg_column_and_totals_only_for_eg_games(self):
+        log_lines = (
+            "FULL GAME SETUP",
+            "Minimodules: Elephant Graveyard",
+            "ROUND 1 - ADAPTATION",
+            "Species at the end of adaptation:",
+            "Rani: hand=[]",
+            "  S1 Evader (tree=PINK, size=1, attack=1, defense=1, "
+            "population=2, traits=[Fast], food (plant/meat/bamboo)=0/0/0)",
+            "ROUND 1 - FEEDING",
+            "  Rani turn: S1 ate 1 meat food (Elephant Graveyard)",
+            "Watering hole after feeding: 0 plant, 0 bamboo",
+            "  Rani after feeding:",
+            "    S1 Evader (tree=PINK, size=1, attack=1, defense=1, "
+            "population=2, traits=[Fast], food (plant/meat/bamboo)=0/1/0); fed=1/2",
+            "ROUND 1 - SCORING",
+            "    S1 scored food: 0 plant, 1 meat, 0 bamboo",
+        )
+        analyses = ("food_by_trait", "trait_combinations", "solo_species")
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            eg_logs = root / "eg_logs"
+            eg_logs.mkdir()
+            (eg_logs / "gamelog_1_eg.log").write_text(
+                "\n".join(log_lines),
+                encoding="utf-8",
+            )
+            eg_reports = run_analysis(eg_logs, root / "eg_reports", analyses)
+
+            core_logs = root / "core_logs"
+            core_logs.mkdir()
+            core_lines = tuple(
+                line.replace(
+                    "S1 ate 1 meat food (Elephant Graveyard)",
+                    "S1 ate 1 meat food",
+                )
+                for line in log_lines
+                if not line.startswith("Minimodules:")
+            )
+            (core_logs / "gamelog_1_core.log").write_text(
+                "\n".join(core_lines),
+                encoding="utf-8",
+            )
+            core_reports = run_analysis(core_logs, root / "core_reports", analyses)
+
+            bamboo_logs = root / "bamboo_logs"
+            bamboo_logs.mkdir()
+            (bamboo_logs / "gamelog_1_bamboo.log").write_text(
+                "\n".join(("Modules: bamboo_grove", *core_lines)),
+                encoding="utf-8",
+            )
+            bamboo_reports = run_analysis(
+                bamboo_logs,
+                root / "bamboo_reports",
+                analyses,
+            )
+
+            eg_rows = []
+            for report in eg_reports:
+                with report.open(encoding="utf-8", newline="") as report_file:
+                    eg_rows.append(list(csv.reader(report_file)))
+            core_headers = []
+            for report in core_reports:
+                with report.open(encoding="utf-8", newline="") as report_file:
+                    core_headers.append(next(csv.reader(report_file)))
+            bamboo_headers = []
+            for report in bamboo_reports:
+                with report.open(encoding="utf-8", newline="") as report_file:
+                    bamboo_headers.append(next(csv.reader(report_file)))
+
+        for rows in eg_rows:
+            self.assertEqual(rows[0][-1], "food_eaten_from_eg")
+            self.assertNotIn("bamboo_food", rows[0])
+            self.assertEqual(rows[1][-1], "1")
+        self.assertTrue(
+            all(
+                "food_eaten_from_eg" not in header
+                and "bamboo_food" not in header
+                for header in core_headers
+            )
+        )
+        self.assertTrue(
+            all("bamboo_food" in header for header in bamboo_headers)
+        )
 
 
 if __name__ == "__main__":

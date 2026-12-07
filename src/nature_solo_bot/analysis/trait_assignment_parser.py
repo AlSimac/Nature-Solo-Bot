@@ -5,6 +5,8 @@ from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
+from ..const import BAMBOO_GROVE
+
 _ASSIGNMENT_PATTERN = re.compile(r"^\s*(?P<player>[^:]+): .* -> S\d+ trait '(?P<trait>[^']+)'$")
 _ROUND_PATTERN = re.compile(r"^ROUND (?P<round>\d+) - (?P<phase>[A-Z]+)$")
 _SPECIES_BOARD_PATTERN = re.compile(
@@ -17,6 +19,10 @@ _SOLO_SPECIES_BOARD_PATTERN = re.compile(
 _FOOD_EATEN_PATTERN = re.compile(
     r"\b(?P<species>S\d+) ate (?P<amount>\d+) "
     r"(?P<food_type>plant|meat|bamboo) food\b"
+)
+_ELEPHANT_GRAVEYARD_EATEN_PATTERN = re.compile(
+    r"\b(?P<species>S\d+) ate (?P<amount>\d+) meat food "
+    r"\(Elephant Graveyard\)"
 )
 _FEEDING_SUMMARY_PATTERN = re.compile(
     r"^\s+[^:]+:\s+(?P<species>S\d+) (?P<solo_species>.+?) ate "
@@ -56,6 +62,7 @@ class TraitRoundFoodStats:
     total_plant_food: int = 0
     total_meat_food: int = 0
     total_bamboo_food: int = 0
+    total_elephant_graveyard_food: int = 0
 
     @property
     def average_food(self) -> float:
@@ -77,6 +84,7 @@ class TraitCombinationStats:
     total_bamboo_food: int = 0
     total_population_at_start_of_feeding: int = 0
     total_lost_population: int = 0
+    total_elephant_graveyard_food: int = 0
 
     @property
     def average_food_per_round(self) -> float:
@@ -114,6 +122,7 @@ class SoloSpeciesStats:
     total_bamboo_food: int = 0
     total_population_at_start_of_feeding: int = 0
     total_lost_population: int = 0
+    total_elephant_graveyard_food: int = 0
 
     @property
     def average_food_per_round(self) -> float:
@@ -144,6 +153,7 @@ class _FoodTotals:
     plant: int = 0
     meat: int = 0
     bamboo: int = 0
+    elephant_graveyard: int = 0
 
     @property
     def total(self) -> int:
@@ -155,6 +165,10 @@ class _FoodTotals:
 
 class TraitAssignmentParser:
     """Aggregate successful trait assignments across game log files."""
+
+    def __init__(self) -> None:
+        self.includes_elephant_graveyard = False
+        self.includes_bamboo_grove = False
 
     def parse_folder(self, folder: str | Path) -> dict[str, TraitAssignmentCounts]:
         """Parse game logs under ``folder``, recursively, and count assignments.
@@ -171,6 +185,8 @@ class TraitAssignmentParser:
         if not log_paths:
             raise ValueError(f"No game log files found under: {directory}")
 
+        self.includes_elephant_graveyard = False
+        self.includes_bamboo_grove = False
         totals: defaultdict[str, TraitAssignmentCounts] = defaultdict(TraitAssignmentCounts)
         for log_path in log_paths:
             self._parse_log(log_path, totals)
@@ -197,6 +213,8 @@ class TraitAssignmentParser:
         if not log_paths:
             raise ValueError(f"No game log files found under: {directory}")
 
+        self.includes_elephant_graveyard = False
+        self.includes_bamboo_grove = False
         totals: defaultdict[str, defaultdict[int, TraitRoundFoodStats]] = defaultdict(
             lambda: defaultdict(TraitRoundFoodStats)
         )
@@ -230,6 +248,8 @@ class TraitAssignmentParser:
         if not log_paths:
             raise ValueError(f"No game log files found under: {directory}")
 
+        self.includes_elephant_graveyard = False
+        self.includes_bamboo_grove = False
         totals: defaultdict[tuple[str, ...], TraitCombinationStats] = defaultdict(
             TraitCombinationStats
         )
@@ -250,6 +270,8 @@ class TraitAssignmentParser:
         if not log_paths:
             raise ValueError(f"No game log files found under: {directory}")
 
+        self.includes_elephant_graveyard = False
+        self.includes_bamboo_grove = False
         totals: defaultdict[str, SoloSpeciesStats] = defaultdict(SoloSpeciesStats)
         for log_path in log_paths:
             self._parse_solo_species_log(log_path, totals)
@@ -339,12 +361,12 @@ class TraitAssignmentParser:
             raise ValueError(f"Winner is missing or does not match Players in {log_path}")
         return players, winner, assignment_lines
 
-    @staticmethod
     def _parse_food_log(
+        self,
         log_path: Path,
         totals: defaultdict[str, defaultdict[int, TraitRoundFoodStats]],
     ) -> set[int]:
-        sections = TraitAssignmentParser._read_round_sections(log_path)
+        sections = self._read_round_sections(log_path)
         round_numbers = set(sections)
         if any(
             "ADAPTATION" not in round_sections or "FEEDING" not in round_sections
@@ -370,14 +392,28 @@ class TraitAssignmentParser:
                     stats.total_plant_food += species_food.plant
                     stats.total_meat_food += species_food.meat
                     stats.total_bamboo_food += species_food.bamboo
+                    stats.total_elephant_graveyard_food += (
+                        species_food.elephant_graveyard
+                    )
 
         if not round_numbers:
             raise ValueError(f"No round data found in {log_path}")
         return round_numbers
 
-    @staticmethod
-    def _read_round_sections(log_path: Path) -> dict[int, dict[str, list[str]]]:
+    def _read_round_sections(self, log_path: Path) -> dict[int, dict[str, list[str]]]:
         lines = log_path.read_text(encoding="utf-8").splitlines()
+        if any(
+            line.startswith("Minimodules:")
+            and "Elephant Graveyard" in line.removeprefix("Minimodules:")
+            for line in lines
+        ):
+            self.includes_elephant_graveyard = True
+        if any(
+            line.startswith("Modules:")
+            and BAMBOO_GROVE in line.removeprefix("Modules:").strip().split(", ")
+            for line in lines
+        ):
+            self.includes_bamboo_grove = True
         sections: defaultdict[int, dict[str, list[str]]] = defaultdict(dict)
         current_round: int | None = None
         phase: str | None = None
@@ -417,6 +453,10 @@ class TraitAssignmentParser:
         traits_by_species: dict[str, set[str]] | None = None,
     ) -> defaultdict[str, _FoodTotals]:
         food_by_species: defaultdict[str, _FoodTotals] = defaultdict(_FoodTotals)
+        TraitAssignmentParser._read_elephant_graveyard_food(
+            feeding_lines,
+            food_by_species,
+        )
         # BAMBOO_GROVE
         for line in feeding_lines:
             match = _FEEDING_SUMMARY_PATTERN.match(line)
@@ -436,6 +476,10 @@ class TraitAssignmentParser:
             TraitAssignmentParser._read_scoring_food_totals(scoring_lines or [])
         )
         if exact_scores:
+            for species_id, species_food in food_by_species.items():
+                exact_scores.setdefault(species_id, _FoodTotals()).elephant_graveyard = (
+                    species_food.elephant_graveyard
+                )
             return defaultdict(_FoodTotals, exact_scores)
         for species_id in discarded_bamboo:
             food_by_species[species_id].bamboo = 0
@@ -446,6 +490,18 @@ class TraitAssignmentParser:
                 food_by_species[species_id].plant = 0
                 food_by_species[species_id].meat = 0
         return food_by_species
+
+    @staticmethod
+    def _read_elephant_graveyard_food(
+        feeding_lines: list[str],
+        food_by_species: defaultdict[str, _FoodTotals],
+    ) -> None:
+        for line in feeding_lines:
+            match = _ELEPHANT_GRAVEYARD_EATEN_PATTERN.search(line)
+            if match is not None:
+                food_by_species[match.group("species")].elephant_graveyard += int(
+                    match.group("amount")
+                )
 
     @staticmethod
     def _read_scoring_food_totals(
@@ -512,12 +568,12 @@ class TraitAssignmentParser:
             )
         return states
 
-    @staticmethod
     def _parse_combination_log(
+        self,
         log_path: Path,
         totals: defaultdict[tuple[str, ...], TraitCombinationStats],
     ) -> None:
-        sections = TraitAssignmentParser._read_round_sections(log_path)
+        sections = self._read_round_sections(log_path)
         if not sections:
             raise ValueError(f"No round data found in {log_path}")
 
@@ -563,6 +619,9 @@ class TraitAssignmentParser:
                 stats.total_plant_food += species_food.plant
                 stats.total_meat_food += species_food.meat
                 stats.total_bamboo_food += species_food.bamboo
+                stats.total_elephant_graveyard_food += (
+                    species_food.elephant_graveyard
+                )
                 stats.total_population_at_start_of_feeding += starting_population
                 stats.total_lost_population += max(
                     0,
@@ -595,12 +654,12 @@ class TraitAssignmentParser:
                 )
         return states
 
-    @staticmethod
     def _parse_solo_species_log(
+        self,
         log_path: Path,
         totals: defaultdict[str, SoloSpeciesStats],
     ) -> None:
-        sections = TraitAssignmentParser._read_round_sections(log_path)
+        sections = self._read_round_sections(log_path)
         if not sections:
             raise ValueError(f"No round data found in {log_path}")
 
@@ -647,6 +706,9 @@ class TraitAssignmentParser:
                 stats.total_plant_food += species_food.plant
                 stats.total_meat_food += species_food.meat
                 stats.total_bamboo_food += species_food.bamboo
+                stats.total_elephant_graveyard_food += (
+                    species_food.elephant_graveyard
+                )
                 stats.total_population_at_start_of_feeding += starting_population
                 stats.total_lost_population += max(
                     0,

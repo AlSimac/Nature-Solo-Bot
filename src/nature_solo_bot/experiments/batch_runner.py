@@ -27,6 +27,7 @@ class BatchRunner:
         start_seed: int = 1,
         difficulty: Difficulty = Difficulty.MEDIUM,
         modules: list[str] | None = None,
+        minimodules: list[str] | None = None,
         promo_modules: Collection[str] | None = None,
         nature_promo: bool = False,
     ) -> None:
@@ -37,6 +38,7 @@ class BatchRunner:
         self.start_seed = start_seed
         self.difficulty = difficulty
         self.modules = list(modules or [])
+        self.minimodules = list(minimodules or [])
         self.promo_modules = set(promo_modules or ())
         unsupported_promos = self.promo_modules.difference(self.modules)
         if unsupported_promos:
@@ -67,6 +69,7 @@ class BatchRunner:
                 seed=seed,
                 difficulty=self.difficulty,
                 modules=self.modules,
+                minimodules=self.minimodules,
                 promo_modules=self.promo_modules,
                 nature_promo=self.nature_promo,
             )

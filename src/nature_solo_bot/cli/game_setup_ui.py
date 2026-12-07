@@ -10,6 +10,7 @@ from queue import Empty, Queue
 from tkinter import filedialog, messagebox, ttk
 
 from ..experiments import BatchRunner
+from ..game.model.minimodules import Minimodules
 from ..game.model.modules import MODULE_DEFINITIONS
 from ..game.model.state import Difficulty
 from .analyze_traits import run_analysis
@@ -71,6 +72,7 @@ def _write_run_settings(
     nature_promo: bool,
     promo_modules: list[str],
     output_folder: Path,
+    minimodules: list[str] | None = None,
     start_seed: int = 1,
 ) -> Path:
     """Write the chosen batch configuration beside its simulations folder."""
@@ -78,6 +80,9 @@ def _write_run_settings(
     module_list = "\n".join(f"- `{module}`" for module in modules) or "- None"
     promo_module_list = (
         "\n".join(f"- `{module}`" for module in promo_modules) or "- None"
+    )
+    minimodule_list = (
+        "\n".join(f"- `{minimodule}`" for minimodule in minimodules or []) or "- None"
     )
     settings = (
         "# Simulation run settings\n\n"
@@ -91,7 +96,9 @@ def _write_run_settings(
         "## Modules\n\n"
         f"{module_list}\n\n"
         "## Modules with Promo cards\n\n"
-        f"{promo_module_list}\n"
+        f"{promo_module_list}\n\n"
+        "## Minimodules\n\n"
+        f"{minimodule_list}\n"
     )
     settings_path.write_text(settings, encoding="utf-8")
     return settings_path
@@ -129,7 +136,7 @@ def _latest_simulations_directory(output_folder: str | Path) -> Path | None:
 
 def _module_trigram(module: str) -> str:
     """Build a three-letter code from a module identifier."""
-    words = module.split("_")
+    words = module.replace("_", " ").split()
     if len(words) == 1:
         return words[0][:3].upper()
     return (words[0][:2] + words[1][:1]).upper()
@@ -139,10 +146,15 @@ def _create_run_folder(
     output_folder: Path,
     modules: list[str],
     difficulty: Difficulty,
+    minimodules: list[str] | None = None,
 ) -> Path:
     """Create the next available run folder for the selected settings."""
     output_folder.mkdir(parents=True, exist_ok=True)
     module_codes = "_".join(_module_trigram(module) for module in modules) or "NAT"
+    if minimodules:
+        module_codes += "_" + "_".join(
+            _module_trigram(minimodule) for minimodule in minimodules
+        )
     prefix = f"Simulation_{module_codes}_diff{_DIFFICULTY_NUMBERS[difficulty]}_"
 
     next_number = 1
@@ -194,7 +206,8 @@ class GameSetupWindow:
     def _build_simulations_tab(self, container: ttk.Frame) -> None:
         """Create simulation settings, promo toggles, status text, and the run button."""
         container.columnconfigure(1, weight=1)
-        container.rowconfigure(4, weight=1)
+        container.rowconfigure(5, weight=1)
+        container.rowconfigure(6, weight=1)
         container.columnconfigure(2, weight=0)
 
         ttk.Label(container, text="Number of games").grid(
@@ -239,11 +252,21 @@ class GameSetupWindow:
         ).grid(row=2, column=2, sticky=tk.E, padx=(8, 0), pady=4)
 
         ttk.Separator(container).grid(row=3, column=0, columnspan=3, sticky=tk.EW, pady=10)
+        ttk.Label(container, text="Core Nature").grid(
+            row=4, column=0, sticky=tk.W, padx=(0, 12), pady=2
+        )
+        self.nature_promo = tk.BooleanVar(value=False)
+        ttk.Checkbutton(
+            container,
+            text="Promo",
+            variable=self.nature_promo,
+        ).grid(row=4, column=1, sticky=tk.W, pady=2)
+
         ttk.Label(container, text="Modules").grid(
-            row=4, column=0, sticky=tk.NW, padx=(0, 12), pady=(8, 2)
+            row=5, column=0, sticky=tk.NW, padx=(0, 12), pady=(8, 2)
         )
         module_area = ttk.Frame(container)
-        module_area.grid(row=4, column=1, columnspan=2, sticky=tk.NSEW, pady=(8, 2))
+        module_area.grid(row=5, column=1, columnspan=2, sticky=tk.NSEW, pady=(8, 2))
         module_area.columnconfigure(0, weight=1)
         module_area.rowconfigure(1, weight=1)
         ttk.Button(
@@ -252,7 +275,7 @@ class GameSetupWindow:
             command=self._select_all_promos,
         ).grid(row=0, column=0, columnspan=2, sticky=tk.E, pady=(0, 4))
 
-        module_canvas = tk.Canvas(module_area, height=130, highlightthickness=0)
+        module_canvas = tk.Canvas(module_area, height=80, highlightthickness=0)
         module_canvas.grid(row=1, column=0, sticky=tk.NSEW)
         module_scrollbar = ttk.Scrollbar(
             module_area,
@@ -277,17 +300,7 @@ class GameSetupWindow:
             "<Configure>",
             lambda event: module_canvas.itemconfigure(module_window, width=event.width),
         )
-        self.nature_promo = tk.BooleanVar(value=False)
-        ttk.Label(module_frame, text="Core").grid(
-            row=0, column=0, sticky=tk.W, padx=(0, 12), pady=2
-        )
-        ttk.Checkbutton(
-            module_frame,
-            text="Promo",
-            variable=self.nature_promo,
-        ).grid(row=0, column=1, sticky=tk.W, pady=2)
-
-        for row, module in enumerate(MODULE_DEFINITIONS, start=1):
+        for row, module in enumerate(MODULE_DEFINITIONS):
             module_var = tk.BooleanVar(value=False)
             promo_var = tk.BooleanVar(value=False)
             self._module_vars[module] = module_var
@@ -309,10 +322,59 @@ class GameSetupWindow:
             self._promo_buttons[module] = promo_check
             self._update_promo_state(module)
 
-        ttk.Separator(container).grid(row=5, column=0, columnspan=3, sticky=tk.EW, pady=10)
+        ttk.Label(container, text="Minimodules").grid(
+            row=6, column=0, sticky=tk.NW, padx=(0, 12), pady=(8, 2)
+        )
+        minimodule_area = ttk.Frame(container)
+        minimodule_area.grid(row=6, column=1, columnspan=2, sticky=tk.NSEW, pady=(8, 2))
+        minimodule_area.columnconfigure(0, weight=1)
+        minimodule_area.rowconfigure(0, weight=1)
+        minimodule_canvas = tk.Canvas(
+            minimodule_area,
+            height=80,
+            highlightthickness=0,
+        )
+        minimodule_canvas.grid(row=0, column=0, sticky=tk.NSEW)
+        minimodule_scrollbar = ttk.Scrollbar(
+            minimodule_area,
+            orient=tk.VERTICAL,
+            command=minimodule_canvas.yview,
+        )
+        minimodule_scrollbar.grid(row=0, column=1, sticky=tk.NS)
+        minimodule_canvas.configure(yscrollcommand=minimodule_scrollbar.set)
+        minimodule_frame = ttk.Frame(minimodule_canvas)
+        minimodule_window = minimodule_canvas.create_window(
+            (0, 0),
+            window=minimodule_frame,
+            anchor=tk.NW,
+        )
+        minimodule_frame.bind(
+            "<Configure>",
+            lambda _event: minimodule_canvas.configure(
+                scrollregion=minimodule_canvas.bbox("all")
+            ),
+        )
+        minimodule_canvas.bind(
+            "<Configure>",
+            lambda event: minimodule_canvas.itemconfigure(
+                minimodule_window,
+                width=event.width,
+            ),
+        )
+        self._minimodule_vars: dict[str, tk.BooleanVar] = {}
+        for row, minimodule in enumerate(Minimodules):
+            selected = tk.BooleanVar(value=False)
+            self._minimodule_vars[minimodule.value] = selected
+            ttk.Checkbutton(
+                minimodule_frame,
+                text=minimodule.value,
+                variable=selected,
+            ).grid(row=row, column=0, sticky=tk.W, padx=(0, 12), pady=2)
+
+        ttk.Separator(container).grid(row=7, column=0, columnspan=3, sticky=tk.EW, pady=10)
         self.status = tk.StringVar(value="Ready")
         ttk.Label(container, textvariable=self.status, wraplength=330).grid(
-            row=6, column=0, columnspan=3, sticky=tk.W, pady=(0, 8)
+            row=8, column=0, columnspan=3, sticky=tk.W, pady=(0, 8)
         )
         self.progress = tk.IntVar(value=0)
         self.progress_bar = ttk.Progressbar(
@@ -321,9 +383,9 @@ class GameSetupWindow:
             maximum=1,
             mode="determinate",
         )
-        self.progress_bar.grid(row=7, column=0, columnspan=3, sticky=tk.EW, pady=(0, 8))
+        self.progress_bar.grid(row=9, column=0, columnspan=3, sticky=tk.EW, pady=(0, 8))
         self.run_button = ttk.Button(container, text="Run games", command=self._start_batch)
-        self.run_button.grid(row=8, column=0, columnspan=3, sticky=tk.EW)
+        self.run_button.grid(row=10, column=0, columnspan=3, sticky=tk.EW)
 
     def _build_analysis_tab(self, container: ttk.Frame) -> None:
         """Create folder selection and report controls."""
@@ -460,6 +522,11 @@ class GameSetupWindow:
         self._remember_output_folder(output_folder)
 
         modules = [module for module, selected in self._module_vars.items() if selected.get()]
+        minimodules = [
+            minimodule
+            for minimodule, selected in self._minimodule_vars.items()
+            if selected.get()
+        ]
         promo_modules = [
             module
             for module in modules
@@ -471,6 +538,7 @@ class GameSetupWindow:
                 output_root,
                 modules,
                 _DIFFICULTIES[difficulty_name],
+                minimodules,
             )
             run_directory = run_folder / "simulations"
             run_directory.mkdir()
@@ -481,6 +549,7 @@ class GameSetupWindow:
                 modules=modules,
                 nature_promo=self.nature_promo.get(),
                 promo_modules=promo_modules,
+                minimodules=minimodules,
                 output_folder=output_root.resolve(),
             )
         except OSError as error:
@@ -499,6 +568,7 @@ class GameSetupWindow:
                 game_count,
                 _DIFFICULTIES[difficulty_name],
                 modules,
+                minimodules,
                 promo_modules,
                 self.nature_promo.get(),
                 run_directory,
@@ -570,6 +640,7 @@ class GameSetupWindow:
         game_count: int,
         difficulty: Difficulty,
         modules: list[str],
+        minimodules: list[str],
         promo_modules: list[str],
         nature_promo: bool,
         output_directory: Path,
@@ -580,6 +651,7 @@ class GameSetupWindow:
                 game_count=game_count,
                 difficulty=difficulty,
                 modules=modules,
+                minimodules=minimodules,
                 promo_modules=promo_modules,
                 nature_promo=nature_promo,
             ).run(
