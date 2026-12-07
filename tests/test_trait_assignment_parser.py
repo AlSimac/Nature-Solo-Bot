@@ -10,6 +10,85 @@ from src.nature_solo_bot.cli.analyze_traits import run_analysis
 
 
 class TraitAssignmentParserTest(unittest.TestCase):
+    def test_player_position_report_aggregates_game_and_species_stats(self):
+        log_lines = (
+            "FULL GAME SETUP",
+            "Modules: bamboo_grove",
+            "Minimodules: Elephant Graveyard",
+            "Players: Rani, Radwin",
+            "Rounds: 2",
+            "First player: Radwin",
+            "ROUND 1 - ADAPTATION",
+            "Species at the end of adaptation:",
+            "Rani hand: empty",
+            "  S1 Fox (tree=PINK, size=1, population=3, traits=[Clawed, Clawed])",
+            "Radwin hand: empty",
+            "  S2 Bear (tree=PINK, size=1, population=2, traits=[Fast])",
+            "ROUND 1 - FEEDING",
+            "  Rani turn: S1 ate 1 meat food (Elephant Graveyard)",
+            "Watering hole after feeding: 0 plant, 0 bamboo",
+            "  Rani after feeding:",
+            "    S1 Fox (tree=PINK, size=1, population=2, traits=[Clawed, Clawed])",
+            "  Radwin after feeding:",
+            "    S2 Bear (tree=PINK, size=1, population=2, traits=[Fast])",
+            "ROUND 1 - SCORING",
+            "    S1 scored food: 1 plant, 1 meat, 0 bamboo",
+            "    S2 scored food: 0 plant, 1 meat, 1 bamboo",
+            "ROUND 2 - ADAPTATION",
+            "Species at the end of adaptation:",
+            "Rani hand: empty",
+            "  S1 Fox (tree=PINK, size=1, population=3, traits=[Clawed, Clawed])",
+            "Radwin hand: empty",
+            "  S2 Bear (tree=PINK, size=1, population=2, traits=[Fast, Fast])",
+            "ROUND 2 - FEEDING",
+            "Watering hole after feeding: 0 plant, 0 bamboo",
+            "  Radwin after feeding:",
+            "    S2 Bear (tree=PINK, size=1, population=1, traits=[Fast, Fast])",
+            "ROUND 2 - SCORING",
+            "    S2 scored food: 2 plant, 0 meat, 1 bamboo",
+            "Winner: Rani",
+        )
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            logs = root / "logs"
+            logs.mkdir()
+            (logs / "gamelog_1_player_positions.log").write_text(
+                "\n".join(log_lines),
+                encoding="utf-8",
+            )
+            (logs / "gamelog_2_tied.log").write_text(
+                "\n".join(line.replace("Winner: Rani", "Winner: None") for line in log_lines),
+                encoding="utf-8",
+            )
+
+            parser = TraitAssignmentParser()
+            stats = parser.parse_winner_loser(logs)
+            report_path = run_analysis(
+                logs,
+                root / "reports",
+                ("player_positions",),
+            )[0]
+            with report_path.open(encoding="utf-8", newline="") as report_file:
+                report_rows = list(csv.reader(report_file))
+
+        winner = stats["winning_player"]
+        loser = stats["losing_player"]
+        self.assertEqual((winner.first_player_count, winner.second_player_count), (0, 1))
+        self.assertEqual((loser.first_player_count, loser.second_player_count), (1, 0))
+        self.assertEqual((winner.total_food, winner.elephant_graveyard_food), (2, 1))
+        self.assertEqual((loser.total_food, loser.bamboo_food), (5, 2))
+        self.assertEqual(winner.most_played_traits, [("Clawed", 4)])
+        self.assertEqual(loser.most_played_traits, [("Fast", 3)])
+        self.assertEqual((winner.total_population_given, loser.total_population_given), (4, 2))
+        self.assertEqual((winner.total_population_lost, loser.total_population_lost), (4, 1))
+        self.assertEqual((winner.extinct_species, winner.total_species), (1, 1))
+        self.assertEqual((loser.extinct_species, loser.total_species), (0, 1))
+        self.assertEqual(report_rows[0], ["metric", "winning_player", "losing_player"])
+        self.assertEqual(report_rows[1], ["First player", "0", "1"])
+        self.assertEqual(report_rows[2], ["Second player", "1", "0"])
+        self.assertIn(["Food from Elephant Graveyard", "1", "0"], report_rows)
+        self.assertIn(["Bamboo scored", "0", "2"], report_rows)
+
     def test_counts_assignments_by_winner_and_loser_recursively(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             folder = Path(temporary_directory)

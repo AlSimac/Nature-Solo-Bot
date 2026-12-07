@@ -1,8 +1,8 @@
 """Count trait assignments and feeding outcomes across game logs."""
 
 import re
-from collections import defaultdict
-from dataclasses import dataclass
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..const import BAMBOO_GROVE
@@ -12,6 +12,7 @@ _ROUND_PATTERN = re.compile(r"^ROUND (?P<round>\d+) - (?P<phase>[A-Z]+)$")
 _SPECIES_BOARD_PATTERN = re.compile(
     r"^\s+(?P<species>S\d+) .+ population=(?P<population>\d+), " r"traits=\[(?P<traits>[^]]*)\]"
 )
+_PLAYER_HAND_PATTERN = re.compile(r"^\s*(?P<player>[^:]+) hand:")
 _SOLO_SPECIES_BOARD_PATTERN = re.compile(
     r"^\s+(?P<species>S\d+) (?P<solo_species>.+?) \(.*?population="
     r"(?P<population>\d+), traits=\["
@@ -149,6 +150,43 @@ class SoloSpeciesStats:
 
 
 @dataclass(slots=True)
+class PlayerOutcomeStats:
+    """Game totals for players grouped by winning or losing outcome."""
+
+    first_player_count: int = 0
+    second_player_count: int = 0
+    total_food: int = 0
+    plant_food: int = 0
+    meat_food: int = 0
+    bamboo_food: int = 0
+    elephant_graveyard_food: int = 0
+    total_population_given: int = 0
+    total_population_lost: int = 0
+    total_species: int = 0
+    extinct_species: int = 0
+    trait_round_copies: Counter[str] = field(default_factory=Counter)
+
+    @property
+    def extinction_rate(self) -> float:
+        """Fraction of this outcome group's species that became extinct."""
+        if self.total_species == 0:
+            return 0.0
+        return self.extinct_species / self.total_species
+
+    @property
+    def most_played_traits(self) -> list[tuple[str, int]]:
+        """Traits with the highest number of copies present across species-rounds."""
+        if not self.trait_round_copies:
+            return []
+        highest_count = max(self.trait_round_copies.values())
+        return sorted(
+            (trait, count)
+            for trait, count in self.trait_round_copies.items()
+            if count == highest_count
+        )
+
+
+@dataclass(slots=True)
 class _FoodTotals:
     plant: int = 0
     meat: int = 0
@@ -277,6 +315,215 @@ class TraitAssignmentParser:
             self._parse_solo_species_log(log_path, totals)
         return dict(sorted(totals.items()))
 
+    def parse_winner_loser(
+        self,
+        folder: str | Path,
+    ) -> dict[str, PlayerOutcomeStats]:
+        """Aggregate game stats for winners and losers across logged games."""
+        directory = Path(folder)
+        if not directory.is_dir():
+            raise ValueError(f"Log folder does not exist or is not a directory: {directory}")
+
+        log_paths = sorted(directory.rglob("gamelog_*.log"))
+        if not log_paths:
+            raise ValueError(f"No game log files found under: {directory}")
+
+        self.includes_elephant_graveyard = False
+        self.includes_bamboo_grove = False
+        totals = {
+            "winning_player": PlayerOutcomeStats(),
+            "losing_player": PlayerOutcomeStats(),
+        }
+        for log_path in log_paths:
+            winner, first_player, player_stats = self._parse_player_outcome_log(
+                log_path
+            )
+            if winner == "None":
+                continue
+            for player, game_stats in player_stats.items():
+                outcome = "winning_player" if player == winner else "losing_player"
+                self._merge_player_outcome_stats(
+                    totals[outcome],
+                    game_stats,
+                    is_first_player=player == first_player,
+                )
+        return totals
+
+    def _parse_player_outcome_log(
+        self,
+        log_path: Path,
+    ) -> tuple[str, str, dict[str, PlayerOutcomeStats]]:
+        players, winner, _ = self._read_log(log_path)
+        if len(players) != 2 or len(set(players)) != 2 or not all(players):
+            raise ValueError(f"Expected two player names in {log_path}")
+        if winner != "None" and winner not in players:
+            raise ValueError(f"Winner is missing or does not match Players in {log_path}")
+
+        first_player = next(
+            (
+                line.removeprefix("First player: ").strip()
+                for line in log_path.read_text(encoding="utf-8").splitlines()
+                if line.startswith("First player: ")
+            ),
+            None,
+        )
+        if first_player is None:
+            raise ValueError(f"First player is missing in {log_path}")
+        if first_player not in players:
+            raise ValueError(f"Unknown first player {first_player!r} in {log_path}")
+
+        sections = self._read_round_sections(log_path)
+        if not sections:
+            raise ValueError(f"No round data found in {log_path}")
+        player_stats = {player: PlayerOutcomeStats() for player in players}
+        previous_survivors: dict[str, int] = {}
+        species_owners: dict[str, str] = {}
+        seen_species: set[str] = set()
+        extinct_species: set[str] = set()
+        for round_number, round_sections in sections.items():
+            previous_survivors, round_extinctions = self._parse_player_outcome_round(
+                log_path,
+                round_number,
+                round_sections,
+                player_stats,
+                species_owners,
+                seen_species,
+                previous_survivors,
+            )
+            extinct_species.update(round_extinctions)
+
+        for species_id in extinct_species:
+            owner = species_owners[species_id]
+            player_stats[owner].extinct_species += 1
+        return winner, first_player, player_stats
+
+    @staticmethod
+    def _merge_player_outcome_stats(
+        totals: PlayerOutcomeStats,
+        game_stats: PlayerOutcomeStats,
+        *,
+        is_first_player: bool,
+    ) -> None:
+        if is_first_player:
+            totals.first_player_count += 1
+        else:
+            totals.second_player_count += 1
+        totals.total_food += game_stats.total_food
+        totals.plant_food += game_stats.plant_food
+        totals.meat_food += game_stats.meat_food
+        totals.bamboo_food += game_stats.bamboo_food
+        totals.elephant_graveyard_food += game_stats.elephant_graveyard_food
+        totals.total_population_given += game_stats.total_population_given
+        totals.total_population_lost += game_stats.total_population_lost
+        totals.total_species += game_stats.total_species
+        totals.extinct_species += game_stats.extinct_species
+        totals.trait_round_copies.update(game_stats.trait_round_copies)
+
+    def _parse_player_outcome_round(
+        self,
+        log_path: Path,
+        round_number: int,
+        round_sections: dict[str, list[str]],
+        totals: dict[str, PlayerOutcomeStats],
+        species_owners: dict[str, str],
+        seen_species: set[str],
+        previous_survivors: dict[str, int],
+    ) -> tuple[dict[str, int], set[str]]:
+        if "ADAPTATION" not in round_sections or "FEEDING" not in round_sections:
+            raise ValueError(
+                f"Incomplete adaptation or feeding data in {log_path} "
+                f"for round {round_number}"
+            )
+
+        starting_species = self._read_player_species_states(
+            round_sections["ADAPTATION"]
+        )
+        if not starting_species:
+            raise ValueError(
+                f"Missing post-adaptation species board in {log_path}, "
+                f"round {round_number}"
+            )
+        surviving_species = self._read_species_states(round_sections["FEEDING"])
+        traits_by_species = self._record_player_outcome_species(
+            starting_species,
+            totals,
+            species_owners,
+            seen_species,
+            previous_survivors,
+        )
+        food_by_species = self._read_food_totals(
+            round_sections["FEEDING"],
+            round_sections.get("SCORING"),
+            traits_by_species,
+        )
+        self._record_player_outcome_food(
+            food_by_species,
+            totals,
+            species_owners,
+            log_path,
+        )
+
+        next_survivors: dict[str, int] = {}
+        extinct_species: set[str] = set()
+        for species_id, (_, _, starting_population) in starting_species.items():
+            surviving_state = surviving_species.get(species_id)
+            surviving_population = surviving_state[1] if surviving_state is not None else 0
+            stats = totals[species_owners[species_id]]
+            stats.total_population_lost += max(
+                0,
+                starting_population - surviving_population,
+            )
+            if surviving_state is None:
+                extinct_species.add(species_id)
+            else:
+                next_survivors[species_id] = surviving_population
+        return next_survivors, extinct_species
+
+    @staticmethod
+    def _record_player_outcome_species(
+        starting_species: dict[str, tuple[str, tuple[str, ...], int]],
+        totals: dict[str, PlayerOutcomeStats],
+        species_owners: dict[str, str],
+        seen_species: set[str],
+        previous_survivors: dict[str, int],
+    ) -> dict[str, set[str]]:
+        traits_by_species: dict[str, set[str]] = {}
+        for species_id, (owner, traits, population) in starting_species.items():
+            if owner not in totals:
+                raise ValueError(f"Unknown species owner {owner!r}")
+            species_owners[species_id] = owner
+            stats = totals[owner]
+            if species_id not in seen_species:
+                seen_species.add(species_id)
+                stats.total_species += 1
+                stats.total_population_given += population
+            else:
+                stats.total_population_given += max(
+                    0,
+                    population - previous_survivors.get(species_id, 0),
+                )
+            stats.trait_round_copies.update(traits)
+            traits_by_species[species_id] = set(traits)
+        return traits_by_species
+
+    @staticmethod
+    def _record_player_outcome_food(
+        food_by_species: dict[str, _FoodTotals],
+        totals: dict[str, PlayerOutcomeStats],
+        species_owners: dict[str, str],
+        log_path: Path,
+    ) -> None:
+        for species_id, food in food_by_species.items():
+            owner = species_owners.get(species_id)
+            if owner is None:
+                raise ValueError(f"Unknown species {species_id} in {log_path}")
+            stats = totals[owner]
+            stats.total_food += food.total
+            stats.plant_food += food.plant
+            stats.meat_food += food.meat
+            stats.bamboo_food += food.bamboo
+            stats.elephant_graveyard_food += food.elephant_graveyard
+
     @staticmethod
     def _parse_log(
         log_path: Path,
@@ -360,6 +607,33 @@ class TraitAssignmentParser:
         if winner is None:
             raise ValueError(f"Winner is missing or does not match Players in {log_path}")
         return players, winner, assignment_lines
+
+    @staticmethod
+    def _read_player_species_states(
+        lines: list[str],
+    ) -> dict[str, tuple[str, tuple[str, ...], int]]:
+        states: dict[str, tuple[str, tuple[str, ...], int]] = {}
+        current_player: str | None = None
+        for line in lines:
+            player_match = _PLAYER_HAND_PATTERN.match(line)
+            if player_match is not None:
+                current_player = player_match.group("player").strip()
+                continue
+
+            species_match = _SPECIES_BOARD_PATTERN.match(line)
+            if species_match is None or current_player is None:
+                continue
+            traits = tuple(
+                trait.strip()
+                for trait in species_match.group("traits").split(",")
+                if trait.strip() and trait.strip().lower() != "none"
+            )
+            states[species_match.group("species")] = (
+                current_player,
+                traits,
+                int(species_match.group("population")),
+            )
+        return states
 
     def _parse_food_log(
         self,

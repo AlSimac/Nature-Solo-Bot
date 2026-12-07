@@ -2,11 +2,13 @@
 
 import argparse
 import csv
+import io
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import TypeAlias
 
 from ..analysis import (
+    PlayerOutcomeStats,
     SoloSpeciesStats,
     TraitAssignmentCounts,
     TraitAssignmentParser,
@@ -19,6 +21,7 @@ AnalysisCounts: TypeAlias = (
     | dict[str, dict[int, TraitRoundFoodStats]]
     | dict[tuple[str, ...], TraitCombinationStats]
     | dict[str, SoloSpeciesStats]
+    | dict[str, PlayerOutcomeStats]
 )
 
 _ANALYSES = {
@@ -26,6 +29,7 @@ _ANALYSES = {
     "food_by_trait": ("food_by_trait", "trait_food_by_round.csv"),
     "trait_combinations": ("trait_combinations", "trait_combinations.csv"),
     "solo_species": ("solo_species", "solo_species_stats.csv"),
+    "player_positions": ("player_positions", "player_position_stats.csv"),
 }
 
 
@@ -190,6 +194,83 @@ def _write_solo_species_csv(
         writer.writerow(row)
 
 
+def _format_most_played_trait(stats: PlayerOutcomeStats) -> str:
+    if not stats.most_played_traits:
+        return "None"
+    return "; ".join(
+        f"{trait} ({count})" for trait, count in stats.most_played_traits
+    )
+
+
+def _write_player_position_csv(
+    writer,
+    counts: dict[str, PlayerOutcomeStats],
+    *,
+    includes_bamboo_grove: bool = False,
+    includes_elephant_graveyard: bool = False,
+) -> None:
+    winner = counts["winning_player"]
+    loser = counts["losing_player"]
+    rows = [
+        ("First player", winner.first_player_count, loser.first_player_count),
+        ("Second player", winner.second_player_count, loser.second_player_count),
+        ("Total food scored", winner.total_food, loser.total_food),
+        ("Plant scored", winner.plant_food, loser.plant_food),
+        ("Meat scored", winner.meat_food, loser.meat_food),
+        (
+            "Most played trait",
+            _format_most_played_trait(winner),
+            _format_most_played_trait(loser),
+        ),
+        (
+            "Total population given",
+            winner.total_population_given,
+            loser.total_population_given,
+        ),
+        (
+            "Total population lost",
+            winner.total_population_lost,
+            loser.total_population_lost,
+        ),
+        (
+            "Extinction rate",
+            f"{winner.extinct_species}/{winner.total_species} "
+            f"({winner.extinction_rate:.2%})",
+            f"{loser.extinct_species}/{loser.total_species} "
+            f"({loser.extinction_rate:.2%})",
+        ),
+    ]
+    if includes_elephant_graveyard:
+        rows.append(
+            (
+                "Food from Elephant Graveyard",
+                winner.elephant_graveyard_food,
+                loser.elephant_graveyard_food,
+            )
+        )
+    if includes_bamboo_grove:
+        rows.append(("Bamboo scored", winner.bamboo_food, loser.bamboo_food))
+    writer.writerow(("metric", "winning_player", "losing_player"))
+    writer.writerows(rows)
+
+
+def _print_player_position_counts(
+    counts: dict[str, PlayerOutcomeStats],
+    *,
+    includes_bamboo_grove: bool = False,
+    includes_elephant_graveyard: bool = False,
+) -> None:
+    output = io.StringIO()
+    _write_player_position_csv(
+        csv.writer(output),
+        counts,
+        includes_bamboo_grove=includes_bamboo_grove,
+        includes_elephant_graveyard=includes_elephant_graveyard,
+    )
+    for row in csv.reader(output.getvalue().splitlines()):
+        print(" | ".join(row))
+
+
 def _print_assignment_counts(counts: dict[str, TraitAssignmentCounts]) -> None:
     print("Trait | Winner assignments | Loser assignments | Tied-game assignments")
     for trait, trait_counts in counts.items():
@@ -297,7 +378,9 @@ def _print_solo_species_counts(
 
 def _parse_counts(options: argparse.Namespace) -> AnalysisCounts:
     trait_parser = TraitAssignmentParser()
-    if options.solo_species:
+    if getattr(options, "player_position", False):
+        counts = trait_parser.parse_winner_loser(options.log_directory)
+    elif options.solo_species:
         counts = trait_parser.parse_solo_species(options.log_directory)
     elif options.trait_combinations:
         counts = trait_parser.parse_trait_combinations(options.log_directory)
@@ -317,7 +400,14 @@ def _save_counts(options: argparse.Namespace, counts: AnalysisCounts) -> None:
     options.output.parent.mkdir(parents=True, exist_ok=True)
     with options.output.open("w", encoding="utf-8", newline="") as output_file:
         writer = csv.writer(output_file)
-        if options.solo_species:
+        if getattr(options, "player_position", False):
+            _write_player_position_csv(
+                writer,
+                counts,
+                includes_bamboo_grove=options.includes_bamboo_grove,
+                includes_elephant_graveyard=options.includes_elephant_graveyard,
+            )
+        elif options.solo_species:
             _write_solo_species_csv(
                 writer,
                 counts,
@@ -343,7 +433,13 @@ def _save_counts(options: argparse.Namespace, counts: AnalysisCounts) -> None:
 
 
 def _display_counts(options: argparse.Namespace, counts: AnalysisCounts) -> None:
-    if options.solo_species:
+    if getattr(options, "player_position", False):
+        _print_player_position_counts(
+            counts,
+            includes_bamboo_grove=options.includes_bamboo_grove,
+            includes_elephant_graveyard=options.includes_elephant_graveyard,
+        )
+    elif options.solo_species:
         _print_solo_species_counts(
             counts,
             includes_bamboo_grove=options.includes_bamboo_grove,
@@ -388,6 +484,7 @@ def run_analysis(
             food_by_trait=flag == "food_by_trait",
             trait_combinations=flag == "trait_combinations",
             solo_species=flag == "solo_species",
+            player_position=flag == "player_positions",
             includes_elephant_graveyard=False,
             includes_bamboo_grove=False,
         )
@@ -429,6 +526,12 @@ def main() -> int:
         "--solo-species",
         action="store_true",
         help="report round, extinction, food, and population stats by Solo species card",
+    )
+    analysis_group.add_argument(
+        "--player-positions",
+        "--winner-loser",
+        action="store_true",
+        help="compare player stats by winner and loser, with starting-position counts",
     )
     options = parser.parse_args()
 

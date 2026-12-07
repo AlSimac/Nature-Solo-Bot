@@ -2,6 +2,7 @@
 
 from .game_logger import GameLogger
 from .trait_assignment_parser import (
+    PlayerOutcomeStats,
     SoloSpeciesStats,
     TraitAssignmentCounts,
     TraitAssignmentParser,
@@ -16,4 +17,5 @@ __all__ = [
     "TraitCombinationStats",
     "TraitRoundFoodStats",
     "SoloSpeciesStats",
+    "PlayerOutcomeStats",
 ]

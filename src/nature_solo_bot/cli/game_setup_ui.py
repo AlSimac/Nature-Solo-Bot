@@ -22,6 +22,7 @@ _ANALYSIS_OPTIONS = (
     ("Food by trait", "food_by_trait"),
     ("Trait combinations", "trait_combinations"),
     ("Solo species", "solo_species"),
+    ("Winner vs loser", "player_positions"),
 )
 
 _DIFFICULTIES = {
@@ -252,7 +253,7 @@ class GameSetupWindow:
         ).grid(row=2, column=2, sticky=tk.E, padx=(8, 0), pady=4)
 
         ttk.Separator(container).grid(row=3, column=0, columnspan=3, sticky=tk.EW, pady=10)
-        ttk.Label(container, text="Core Nature").grid(
+        ttk.Label(container, text="Nature").grid(
             row=4, column=0, sticky=tk.W, padx=(0, 12), pady=2
         )
         self.nature_promo = tk.BooleanVar(value=False)
