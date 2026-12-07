@@ -38,6 +38,7 @@ class GameSetupUiTest(unittest.TestCase):
 
         self.assertEqual(output_folder, str(selected_folder.resolve()))
 
+    # ELEPHANT_GRAVEYARD
     def test_run_settings_are_written_in_parent_of_simulations_folder(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             run_folder = Path(temporary_directory) / "Simulation_BAG_diff4_1"

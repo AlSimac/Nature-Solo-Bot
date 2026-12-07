@@ -36,6 +36,7 @@ class FeedingRulesTest(unittest.TestCase):
 
         self.assertEqual(state.watering_hole_food[BAMBOO], 0)
 
+    # ELEPHANT_GRAVEYARD
     def test_elephant_graveyard_string_name_triggers_population_loss_food(self):
         state = GameState(minimodules=["Elephant Graveyard"])
         species = Species(solo_card=SoloSpecies(), round_created=1)

@@ -124,7 +124,8 @@ class FeedingRules:
                 break
 
         if not successful_feeding:
-            # ELEPHANT_GRAVEYARD: feed the remaining hungry Scavenging species
+            # ELEPHANT_GRAVEYARD
+            # Feed the remaining hungry Scavenging species.
             if (
                 not successful_feeding
                 and Minimodules.ELEPHANT_GRAVEYARD in state.minimodules
@@ -136,6 +137,7 @@ class FeedingRules:
             starving_species = FeedingRules.choose_species_to_starve(active_player)[0]
             FeedingRules.starve(state, starving_species, active_player)
 
+    # ELEPHANT_GRAVEYARD
     @staticmethod
     def eat_from_elephant_graveyard(state: GameState, active_player: Player) -> bool:
         """
@@ -750,6 +752,7 @@ class FeedingRules:
                 MEAT,
             )
 
+    # ELEPHANT_GRAVEYARD
     @staticmethod
     def _on_after_hunt_scavenging(event: _AfterHuntEvent) -> None:
         FeedingRules._trigger_trait_feeding(

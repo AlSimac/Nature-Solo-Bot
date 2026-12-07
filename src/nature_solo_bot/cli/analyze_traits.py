@@ -46,6 +46,7 @@ def _write_assignment_csv(writer, counts: dict[str, TraitAssignmentCounts]) -> N
         )
 
 
+# ELEPHANT_GRAVEYARD
 def _write_food_csv(
     writer,
     counts: dict[str, dict[int, TraitRoundFoodStats]],
@@ -64,6 +65,7 @@ def _write_food_csv(
     if includes_bamboo_grove:
         header.append("bamboo_food")
     header.append("average_food")
+    # ELEPHANT_GRAVEYARD
     if includes_elephant_graveyard:
         header.append("food_eaten_from_eg")
     writer.writerow(header)
@@ -80,11 +82,13 @@ def _write_food_csv(
             if includes_bamboo_grove:
                 row.append(stats.total_bamboo_food)
             row.append(f"{stats.average_food:.2f}")
+            # ELEPHANT_GRAVEYARD
             if includes_elephant_graveyard:
                 row.append(stats.total_elephant_graveyard_food)
             writer.writerow(row)
 
 
+# ELEPHANT_GRAVEYARD
 def _write_combination_csv(
     writer,
     counts: dict[tuple[str, ...], TraitCombinationStats],
@@ -111,6 +115,7 @@ def _write_combination_csv(
             "average_lost_population",
         )
     )
+    # ELEPHANT_GRAVEYARD
     if includes_elephant_graveyard:
         header.append("food_eaten_from_eg")
     writer.writerow(header)
@@ -135,11 +140,13 @@ def _write_combination_csv(
                 f"{stats.average_lost_population:.2f}",
             )
         )
+        # ELEPHANT_GRAVEYARD
         if includes_elephant_graveyard:
             row.append(stats.total_elephant_graveyard_food)
         writer.writerow(row)
 
 
+# ELEPHANT_GRAVEYARD
 def _write_solo_species_csv(
     writer,
     counts: dict[str, SoloSpeciesStats],
@@ -166,6 +173,7 @@ def _write_solo_species_csv(
             "average_lost_population",
         )
     )
+    # ELEPHANT_GRAVEYARD
     if includes_elephant_graveyard:
         header.append("food_eaten_from_eg")
     writer.writerow(header)
@@ -189,6 +197,7 @@ def _write_solo_species_csv(
                 f"{stats.average_lost_population:.2f}",
             )
         )
+        # ELEPHANT_GRAVEYARD
         if includes_elephant_graveyard:
             row.append(stats.total_elephant_graveyard_food)
         writer.writerow(row)
@@ -202,6 +211,7 @@ def _format_most_played_trait(stats: PlayerOutcomeStats) -> str:
     )
 
 
+# ELEPHANT_GRAVEYARD
 def _write_player_position_csv(
     writer,
     counts: dict[str, PlayerOutcomeStats],
@@ -256,6 +266,7 @@ def _write_player_position_csv(
             f"({tied.extinction_rate:.2%})",
         ),
     ]
+    # ELEPHANT_GRAVEYARD
     if includes_elephant_graveyard:
         rows.append(
             (
@@ -273,6 +284,7 @@ def _write_player_position_csv(
     writer.writerows(rows)
 
 
+# ELEPHANT_GRAVEYARD
 def _print_player_position_counts(
     counts: dict[str, PlayerOutcomeStats],
     *,
@@ -296,6 +308,7 @@ def _print_assignment_counts(counts: dict[str, TraitAssignmentCounts]) -> None:
         print(f"{trait} | {trait_counts.winner} | {trait_counts.loser} | " f"{trait_counts.tied}")
 
 
+# ELEPHANT_GRAVEYARD
 def _print_food_counts(
     counts: dict[str, dict[int, TraitRoundFoodStats]],
     *,
@@ -306,6 +319,7 @@ def _print_food_counts(
     if includes_bamboo_grove:
         header += " | Bamboo food"
     header += " | Average food"
+    # ELEPHANT_GRAVEYARD
     if includes_elephant_graveyard:
         header += " | Food eaten from the EG"
     print(header)
@@ -319,11 +333,13 @@ def _print_food_counts(
             if includes_bamboo_grove:
                 row += f" | {stats.total_bamboo_food}"
             row += f" | {stats.average_food:.2f}"
+            # ELEPHANT_GRAVEYARD
             if includes_elephant_graveyard:
                 row += f" | {stats.total_elephant_graveyard_food}"
             print(row)
 
 
+# ELEPHANT_GRAVEYARD
 def _print_combination_counts(
     counts: dict[tuple[str, ...], TraitCombinationStats],
     *,
@@ -337,6 +353,7 @@ def _print_combination_counts(
     if includes_bamboo_grove:
         header += " | Bamboo food"
     header += " | Average food/species-round | Starting population | Population lost"
+    # ELEPHANT_GRAVEYARD
     if includes_elephant_graveyard:
         header += " | Food eaten from the EG"
     print(header)
@@ -355,11 +372,13 @@ def _print_combination_counts(
             f"{stats.total_lost_population} | "
             f"{stats.average_lost_population:.2f}"
         )
+        # ELEPHANT_GRAVEYARD
         if includes_elephant_graveyard:
             row += f" | {stats.total_elephant_graveyard_food}"
         print(row)
 
 
+# ELEPHANT_GRAVEYARD
 def _print_solo_species_counts(
     counts: dict[str, SoloSpeciesStats],
     *,
@@ -373,6 +392,7 @@ def _print_solo_species_counts(
     if includes_bamboo_grove:
         header += " | Bamboo food"
     header += " | Average food/species-round | Starting population | Population lost"
+    # ELEPHANT_GRAVEYARD
     if includes_elephant_graveyard:
         header += " | Food eaten from the EG"
     print(header)
@@ -390,11 +410,13 @@ def _print_solo_species_counts(
             f"{stats.total_lost_population} | "
             f"{stats.average_lost_population:.2f}"
         )
+        # ELEPHANT_GRAVEYARD
         if includes_elephant_graveyard:
             row += f" | {stats.total_elephant_graveyard_food}"
         print(row)
 
 
+# ELEPHANT_GRAVEYARD
 def _parse_counts(options: argparse.Namespace) -> AnalysisCounts:
     trait_parser = TraitAssignmentParser()
     if getattr(options, "player_position", False):
@@ -412,6 +434,7 @@ def _parse_counts(options: argparse.Namespace) -> AnalysisCounts:
     return counts
 
 
+# ELEPHANT_GRAVEYARD
 def _save_counts(options: argparse.Namespace, counts: AnalysisCounts) -> None:
     if options.output is None:
         return
@@ -451,6 +474,7 @@ def _save_counts(options: argparse.Namespace, counts: AnalysisCounts) -> None:
             _write_assignment_csv(writer, counts)
 
 
+# ELEPHANT_GRAVEYARD
 def _display_counts(options: argparse.Namespace, counts: AnalysisCounts) -> None:
     if getattr(options, "player_position", False):
         _print_player_position_counts(
@@ -480,6 +504,7 @@ def _display_counts(options: argparse.Namespace, counts: AnalysisCounts) -> None
         _print_assignment_counts(counts)
 
 
+# ELEPHANT_GRAVEYARD
 def run_analysis(
     log_directory: Path,
     output_directory: Path,

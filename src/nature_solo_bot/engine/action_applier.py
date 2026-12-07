@@ -65,6 +65,7 @@ class ActionApplier:
         for _ in range(min(loss, species.population)):
             ActionApplier.kill_one_population(state, species, player)
 
+    # ELEPHANT_GRAVEYARD
     def kill_one_population(state: GameState, species: Species, player: Player):
         """Kill one population of a species"""
         # If the species is fully-fed, the killed population was carrying 1 food
@@ -83,6 +84,7 @@ class ActionApplier:
         species.lost_population += 1
         player.lost_population += 1
 
+        # ELEPHANT_GRAVEYARD
         if Minimodules.ELEPHANT_GRAVEYARD in state.minimodules:
             state.elephant_graveyard_meat += 1
 

@@ -21,6 +21,7 @@ _FOOD_EATEN_PATTERN = re.compile(
     r"\b(?P<species>S\d+) ate (?P<amount>\d+) "
     r"(?P<food_type>plant|meat|bamboo) food\b"
 )
+# ELEPHANT_GRAVEYARD
 _ELEPHANT_GRAVEYARD_EATEN_PATTERN = re.compile(
     r"\b(?P<species>S\d+) ate (?P<amount>\d+) meat food "
     r"\(Elephant Graveyard\)"
@@ -63,6 +64,7 @@ class TraitRoundFoodStats:
     total_plant_food: int = 0
     total_meat_food: int = 0
     total_bamboo_food: int = 0
+    # ELEPHANT_GRAVEYARD
     total_elephant_graveyard_food: int = 0
 
     @property
@@ -85,6 +87,7 @@ class TraitCombinationStats:
     total_bamboo_food: int = 0
     total_population_at_start_of_feeding: int = 0
     total_lost_population: int = 0
+    # ELEPHANT_GRAVEYARD
     total_elephant_graveyard_food: int = 0
 
     @property
@@ -123,6 +126,7 @@ class SoloSpeciesStats:
     total_bamboo_food: int = 0
     total_population_at_start_of_feeding: int = 0
     total_lost_population: int = 0
+    # ELEPHANT_GRAVEYARD
     total_elephant_graveyard_food: int = 0
 
     @property
@@ -159,6 +163,7 @@ class PlayerOutcomeStats:
     plant_food: int = 0
     meat_food: int = 0
     bamboo_food: int = 0
+    # ELEPHANT_GRAVEYARD
     elephant_graveyard_food: int = 0
     total_population_given: int = 0
     total_population_lost: int = 0
@@ -191,8 +196,10 @@ class _FoodTotals:
     plant: int = 0
     meat: int = 0
     bamboo: int = 0
+    # ELEPHANT_GRAVEYARD
     elephant_graveyard: int = 0
 
+    # ELEPHANT_GRAVEYARD
     @property
     def total(self) -> int:
         return self.plant + self.meat + self.bamboo
@@ -205,6 +212,7 @@ class TraitAssignmentParser:
     """Aggregate successful trait assignments across game log files."""
 
     def __init__(self) -> None:
+        # ELEPHANT_GRAVEYARD
         self.includes_elephant_graveyard = False
         self.includes_bamboo_grove = False
 
@@ -223,6 +231,7 @@ class TraitAssignmentParser:
         if not log_paths:
             raise ValueError(f"No game log files found under: {directory}")
 
+        # ELEPHANT_GRAVEYARD
         self.includes_elephant_graveyard = False
         self.includes_bamboo_grove = False
         totals: defaultdict[str, TraitAssignmentCounts] = defaultdict(TraitAssignmentCounts)
@@ -251,6 +260,7 @@ class TraitAssignmentParser:
         if not log_paths:
             raise ValueError(f"No game log files found under: {directory}")
 
+        # ELEPHANT_GRAVEYARD
         self.includes_elephant_graveyard = False
         self.includes_bamboo_grove = False
         totals: defaultdict[str, defaultdict[int, TraitRoundFoodStats]] = defaultdict(
@@ -286,6 +296,7 @@ class TraitAssignmentParser:
         if not log_paths:
             raise ValueError(f"No game log files found under: {directory}")
 
+        # ELEPHANT_GRAVEYARD
         self.includes_elephant_graveyard = False
         self.includes_bamboo_grove = False
         totals: defaultdict[tuple[str, ...], TraitCombinationStats] = defaultdict(
@@ -308,6 +319,7 @@ class TraitAssignmentParser:
         if not log_paths:
             raise ValueError(f"No game log files found under: {directory}")
 
+        # ELEPHANT_GRAVEYARD
         self.includes_elephant_graveyard = False
         self.includes_bamboo_grove = False
         totals: defaultdict[str, SoloSpeciesStats] = defaultdict(SoloSpeciesStats)
@@ -328,6 +340,7 @@ class TraitAssignmentParser:
         if not log_paths:
             raise ValueError(f"No game log files found under: {directory}")
 
+        # ELEPHANT_GRAVEYARD
         self.includes_elephant_graveyard = False
         self.includes_bamboo_grove = False
         totals = {
@@ -401,6 +414,7 @@ class TraitAssignmentParser:
             player_stats[owner].extinct_species += 1
         return winner, first_player, player_stats
 
+    # ELEPHANT_GRAVEYARD
     @staticmethod
     def _merge_player_outcome_stats(
         totals: PlayerOutcomeStats,
@@ -510,6 +524,7 @@ class TraitAssignmentParser:
             traits_by_species[species_id] = set(traits)
         return traits_by_species
 
+    # ELEPHANT_GRAVEYARD
     @staticmethod
     def _record_player_outcome_food(
         food_by_species: dict[str, _FoodTotals],
@@ -639,6 +654,7 @@ class TraitAssignmentParser:
             )
         return states
 
+    # ELEPHANT_GRAVEYARD
     def _parse_food_log(
         self,
         log_path: Path,
@@ -678,6 +694,7 @@ class TraitAssignmentParser:
             raise ValueError(f"No round data found in {log_path}")
         return round_numbers
 
+    # ELEPHANT_GRAVEYARD
     def _read_round_sections(self, log_path: Path) -> dict[int, dict[str, list[str]]]:
         lines = log_path.read_text(encoding="utf-8").splitlines()
         if any(
@@ -724,6 +741,7 @@ class TraitAssignmentParser:
                 }
         return traits_by_species
 
+    # ELEPHANT_GRAVEYARD
     @staticmethod
     def _read_food_totals(
         feeding_lines: list[str],
@@ -769,6 +787,7 @@ class TraitAssignmentParser:
                 food_by_species[species_id].meat = 0
         return food_by_species
 
+    # ELEPHANT_GRAVEYARD
     @staticmethod
     def _read_elephant_graveyard_food(
         feeding_lines: list[str],
@@ -846,6 +865,7 @@ class TraitAssignmentParser:
             )
         return states
 
+    # ELEPHANT_GRAVEYARD
     def _parse_combination_log(
         self,
         log_path: Path,
@@ -932,6 +952,7 @@ class TraitAssignmentParser:
                 )
         return states
 
+    # ELEPHANT_GRAVEYARD
     def _parse_solo_species_log(
         self,
         log_path: Path,

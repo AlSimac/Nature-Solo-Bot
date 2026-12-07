@@ -131,6 +131,7 @@ class BatchRunnerTest(unittest.TestCase):
             any(stats.total_bamboo_food > 0 for rounds in parsed_food.values() for stats in rounds.values())
         )
 
+    # ELEPHANT_GRAVEYARD
     def test_elephant_graveyard_log_records_minimodule_and_meat_reserve(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             log_path = Path(temporary_directory) / "gamelog_elephant_graveyard.log"
@@ -148,6 +149,7 @@ class BatchRunnerTest(unittest.TestCase):
         self.assertIn("Elephant Graveyard before feeding:", log_text)
         self.assertIn("Elephant Graveyard after feeding:", log_text)
 
+    # ELEPHANT_GRAVEYARD
     def test_logger_records_feeding_from_elephant_graveyard(self):
         state = GameState(minimodules=[Minimodules.ELEPHANT_GRAVEYARD.value])
         state.elephant_graveyard_meat = 2
@@ -266,6 +268,7 @@ class BatchRunnerTest(unittest.TestCase):
             )
         )
 
+    # ELEPHANT_GRAVEYARD
     def test_cli_accepts_minimodules_and_passes_them_to_runner(self):
         with patch("src.nature_solo_bot.cli.run_experiments.BatchRunner") as runner:
             runner.return_value.run.return_value = []
@@ -315,6 +318,7 @@ class BatchRunnerTest(unittest.TestCase):
         )
         self.assertFalse(engine.call_args.kwargs["nature_promo"])
 
+    # ELEPHANT_GRAVEYARD
     def test_batch_runner_passes_minimodules_to_each_engine(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             with patch("src.nature_solo_bot.experiments.batch_runner.GameEngine") as engine:

@@ -10,6 +10,7 @@ from src.nature_solo_bot.cli.analyze_traits import run_analysis
 
 
 class TraitAssignmentParserTest(unittest.TestCase):
+    # ELEPHANT_GRAVEYARD
     def test_player_position_report_aggregates_game_and_species_stats(self):
         log_lines = (
             "FULL GAME SETUP",
@@ -517,6 +518,7 @@ class TraitAssignmentParserTest(unittest.TestCase):
         self.assertEqual(stats[("Monophagous",)].total_meat_food, 0)
         self.assertEqual(stats[("Monophagous",)].total_bamboo_food, 1)
 
+    # ELEPHANT_GRAVEYARD
     def test_food_reports_include_eg_column_and_totals_only_for_eg_games(self):
         log_lines = (
             "FULL GAME SETUP",

@@ -92,6 +92,7 @@ class GameLogger:
             f"{self.state.watering_hole_bamboo} bamboo"
         )
 
+    # ELEPHANT_GRAVEYARD
     def _write_elephant_graveyard(self, timing: str | None = None) -> None:
         if Minimodules.ELEPHANT_GRAVEYARD not in self.state.minimodules:
             return
@@ -196,6 +197,7 @@ class GameLogger:
         self._original_assign_leftover(state, player, temporary_hand, increase)
         self.adaptation_event(state, player, card, before)
 
+    # ELEPHANT_GRAVEYARD
     def _trace_preparation(self) -> None:
         assert self._original_preparation is not None
         self._original_preparation()
@@ -208,6 +210,7 @@ class GameLogger:
         for player in self.state.players:
             self.player_board(player)
 
+    # ELEPHANT_GRAVEYARD
     def _trace_adaptation(self) -> None:
         assert self._original_adaptation is not None
         self.write(f"\nROUND {self.state.current_round} - ADAPTATION")
@@ -315,6 +318,7 @@ class GameLogger:
             f"{self.species_id(species)} starved ({before_population} -> {status})"
         )
 
+    # ELEPHANT_GRAVEYARD
     def _trace_eat_from_graveyard(self, state: GameState, player: Player) -> bool:
         assert self._original_eat_from_graveyard is not None
         before_food = {species: species.meat_food for species in player.species}
@@ -344,6 +348,7 @@ class GameLogger:
                 f"{discard_pile_name})"
             )
 
+    # ELEPHANT_GRAVEYARD
     def _trace_feeding(self) -> None:
         assert self._original_feeding is not None
         self.write(f"\nROUND {self.state.current_round} - FEEDING")
@@ -520,6 +525,7 @@ class GameLogger:
         ):
             engine.run_game()
 
+    # ELEPHANT_GRAVEYARD
     def _write_setup(self, engine: GameEngine, game_number: int) -> None:
         self.write("FULL GAME SETUP")
         self.write(f"Game number: {game_number}")
