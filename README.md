@@ -1,6 +1,8 @@
 # Nature-Solo-Bot
 Nature board game Solo mode automa
 
+See [FEEDING_PHASE_FLOWCHART.md](./FEEDING_PHASE_FLOWCHART.md) for separate core Nature and Bamboo Grove feeding diagrams, including feeding priorities, trait triggers, hunting, and starvation.
+
 ## Disclaimer
 
 This is an unofficial, fan-created software project that simulates the solo variant of Nature through bot-vs-bot gameplay for automated simulations and experimentation.
@@ -15,6 +17,31 @@ For questions concerning the original game, please consult its official publishe
 
 ## Running game experiments
 
+To configure a batch with a desktop window, run:
+
+```powershell
+$env:PYTHONPATH = "src"
+.\.venv\Scripts\python.exe -m src.nature_solo_bot.cli.game_setup_ui
+```
+
+Select the game count and difficulty, then choose any modules and their Promo
+cards. Nature Promo cards can be enabled separately. Use **Browse...** to
+choose the folder where game logs will be saved; the default is `output\Nature`.
+Each run creates a subfolder named
+`Simulation_<module trigrams>_diff<difficulty>_<number>` there, then saves game
+logs numbered in order under its `simulations` subfolder. Module trigrams use
+the first two letters of the first word and the first letter of the next word
+(for example, `bamboo_grove` becomes `BAG`); core-only runs use `NAT`.
+Difficulty numbers range from 1 (easiest) to 5 (hardest), and the final number
+increments independently for each module-and-difficulty combination. A
+`run_settings.md` file beside the `simulations` subfolder records the run
+configuration. The last chosen output folder is remembered for the next launch.
+
+The **Analysis** tab defaults to the most recently updated simulation run. You
+can also select a run folder (or its `simulations` subfolder), choose which
+reports to generate, and save the CSV reports under that run's `analysis`
+subfolder.
+
 Run this command from the repository root to simulate 1,000 games with the
 medium difficulty and no Promo cards. It writes one detailed `.log` file per
 game in the `output` directory, including the seed, settings, phase actions,
@@ -27,7 +54,21 @@ trait triggers, round scores, and winner:
 You can change the run settings and output directory with options:
 
 ```powershell
-.\.venv\Scripts\python.exe -m src.nature_solo_bot.cli.run_experiments --games 1000 --start-seed 1 --difficulty hard --promo --output-dir output
+.\.venv\Scripts\python.exe -m src.nature_solo_bot.cli.run_experiments --games 1000 --start-seed 1 --difficulty hard --nature-promo --output-dir output
+```
+
+Use `--module-promo` to include Promo cards for selected modules, for example:
+
+```powershell
+.\.venv\Scripts\python.exe -m src.nature_solo_bot.cli.run_experiments --games 1000 --module bamboo_grove --module-promo bamboo_grove
+```
+
+Select one or more game modules with `--module`. The currently supported
+module is `bamboo_grove`; module runs are saved in a module-specific output
+subdirectory by default:
+
+```powershell
+.\.venv\Scripts\python.exe -m src.nature_solo_bot.cli.run_experiments --games 1000 --module bamboo_grove
 ```
 
 Available difficulties are `easiest`, `easy`, `medium`, `hard`, and `hardest`.
@@ -50,6 +91,8 @@ Add `--output output\core\hardest\trait_assignment_counts.csv` to save the
 summary as CSV. Only successful trait assignments during adaptation are
 counted; a trait appearing on a species board or triggering during feeding
 does not count as a new assignment.
+Game logs also record Bamboo Grove deck/discard counts, bamboo in the watering
+hole, Bamboo Grove card origins, and bamboo scoring outcomes.
 
 To see, for every trait and round, how many species carried it and how much
 food those species ate on average, add `--food-by-trait`:
@@ -60,8 +103,9 @@ food those species ate on average, add `--food-by-trait`:
 
 A species qualifies once per trait per round even if it has multiple copies.
 The trait is read from the post-adaptation board, and food includes both plant
-and meat food eaten during that round. Qualifying species that ate no food
-remain in the average as zero-food observations.
+and meat food as well as bamboo eaten during that round. The report breaks
+food totals down by type. Qualifying species that ate no food remain in the
+average as zero-food observations.
 
 To aggregate exact trait combinations instead, run:
 
@@ -73,12 +117,13 @@ Each species-round with at least one trait contributes one observation for its
 exact trait combination, so the presence count is species-round appearances,
 not unique game-rounds. Duplicate copies are preserved (for example,
 `Fast + Fast` differs from `Fast`). The CSV reports species-round appearances,
-extinctions during feeding, total and average food eaten per species-round,
-starting population at the start of feeding, and population lost by the end of
-feeding. Extinct species count as losing their full starting population.
-Species with no traits are included under `No traits`. Game logs also report
-how many Avid Forager cards were present in the Nature deck, including the
-setup food card, to make Promo deck contents easy to verify.
+extinctions during feeding, total food by type, average food eaten per
+species-round, starting population at the start of feeding, and population
+lost by the end of feeding. Extinct species count as losing their full
+starting population. Species with no traits are included under `No traits`.
+Game logs also report how many Avid Forager cards were present in the Nature
+deck, including the setup food card, to make Promo deck contents easy to
+verify.
 
 To aggregate the same metrics by Solo species card instead of by trait
 combination, run:
@@ -89,5 +134,19 @@ combination, run:
 
 Every species-round contributes one observation to its Solo species card's
 totals. The report includes its number of species-round appearances,
-extinctions during feeding, total and average food eaten per species-round,
-starting population, and population lost by the end of feeding.
+extinctions during feeding, total food by type, average food eaten per
+species-round, starting population, and population lost by the end of feeding.
+
+To compare game stats by outcome (winning, losing, or tied player), run:
+
+```powershell
+.\.venv\Scripts\python.exe -m src.nature_solo_bot.cli.analyze_traits output\core\hardest --winner-loser --output output\core\hardest\player_position_stats.csv
+```
+
+The columns aggregate stats for winning, losing, and tied players. The first
+two rows count how often each occupied the initial first or second position.
+Remaining rows report scored food totals and plant/meat breakdowns, population
+given and lost, and species extinction rate. The most-played trait counts each
+copy present on each species at the end of adaptation once per round.
+Elephant Graveyard food and Bamboo scored rows are included when those modules
+appear in the logs. The desktop report selection also offers this comparison.

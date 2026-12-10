@@ -1,17 +1,21 @@
-"""Write detailed, parser-friendly logs for complete games."""
+"""Write concise, parser-friendly logs for complete games."""
 
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from unittest.mock import patch
 
+from ..const import BAMBOO, BAMBOO_GROVE, MEAT, NATURE, PLANT
 from ..engine.action_applier import ActionApplier
 from ..engine.game_engine import GameEngine
+from ..game.model.minimodules import Minimodules
 from ..game.model.player import Player
 from ..game.model.species import Species, TreeColor
 from ..game.model.state import GameState
 from ..game.model.trait_card import TraitCard
 from ..game.model.trait_cards import (
     AVID_FORAGER,
+    LONG_DIGESTION,
+    MONOPHAGOUS,
     OPPORTUNISTIC,
     SCAVENGING,
     SOCIAL,
@@ -39,6 +43,7 @@ class GameLogger:
         self._original_forage: Callable[..., None] | None = None
         self._original_hunt: Callable[..., bool] | None = None
         self._original_starve: Callable[..., None] | None = None
+        self._original_eat_from_graveyard: Callable[..., bool] | None = None
         self._original_trigger_trait_feeding: Callable[..., None] | None = None
         self._original_discard: Callable[..., None] | None = None
 
@@ -62,24 +67,55 @@ class GameLogger:
         food_value = getattr(card, "food_value", None)
         symbol = getattr(card, "solo_symbol", None)
         if food_value is not None:
-            details.append(f"food={food_value}")
+            details.append(str(food_value))
         if symbol is not None:
-            details.append(f"symbol={symbol.value}")
-        return f"{name} ({', '.join(details)})" if details else str(name)
+            details.append(symbol.value)
+        card_description = f"{name}[{'/'.join(details)}]" if details else str(name)
+        # BAMBOO_GROVE
+        if getattr(card, "deck", NATURE) == BAMBOO_GROVE:
+            return f"{card_description} (Bamboo Grove)"
+        return card_description
+
+    @staticmethod
+    def discard_pile_name(state: GameState, card: TraitCard) -> str | None:
+        if state.nature_discard is not None and card in state.nature_discard:
+            return "Nature discard"
+        for module, module_deck in state.module_decks.items():
+            if card in module_deck.discard:
+                return f"{module.replace('_', ' ').title()} discard"
+        return None
+
+    def watering_hole_description(self) -> str:
+        # BAMBOO_GROVE
+        return (
+            f"{self.state.watering_hole_plant} plant, "
+            f"{self.state.watering_hole_bamboo} bamboo"
+        )
+
+    # ELEPHANT_GRAVEYARD
+    def _write_elephant_graveyard(self, timing: str | None = None) -> None:
+        if Minimodules.ELEPHANT_GRAVEYARD not in self.state.minimodules:
+            return
+        label = "Elephant Graveyard"
+        if timing is not None:
+            label += f" {timing}"
+        self.write(f"{label}: {self.state.elephant_graveyard_meat} meat")
 
     def species_description(self, species: Species) -> str:
         traits = ", ".join(card.trait.name for card in species.trait_cards) or "none"
+        # BAMBOO_GROVE
         return (
             f"{self.species_id(species)} {species.solo_species.name} "
             f"(tree={species.tree_color.name}, size={species.size}, "
             f"attack={species.attack_value}, defense={species.defense_value}, "
             f"population={species.population}, traits=[{traits}], "
-            f"plant food={species.plant_food}, meat food={species.meat_food})"
+            f"food (plant/meat/bamboo)="
+            f"{species.plant_food}/{species.meat_food}/{species.bamboo_food})"
         )
 
     def player_board(self, player: Player) -> None:
-        hand = "; ".join(self.card_name(card) for card in player.hand)
-        self.write(f"{player.name}: hand=[{hand}]")
+        hand = ", ".join(self.card_name(card) for card in player.hand) or "empty"
+        self.write(f"{player.name} hand: {hand}")
         for species in player.species:
             self.write(f"  {self.species_description(species)}")
 
@@ -99,24 +135,32 @@ class GameLogger:
                 )
                 return
             if species.size != old_size:
+                discard_pile_name = self.discard_pile_name(state, card)
+                if discard_pile_name is None:
+                    raise RuntimeError("Adaptation increase card was not found in a discard pile.")
                 self.write(
                     f"  {player.name}: {self.card_name(card)} -> "
                     f"{self.species_id(species)} size {old_size} to {species.size}; "
-                    "card discarded to the Nature discard"
+                    f"card discarded to the {discard_pile_name}"
                 )
                 return
             if species.population != old_population:
+                discard_pile_name = self.discard_pile_name(state, card)
+                if discard_pile_name is None:
+                    raise RuntimeError("Adaptation increase card was not found in a discard pile.")
                 self.write(
                     f"  {player.name}: {self.card_name(card)} -> "
                     f"{self.species_id(species)} population "
                     f"{old_population} to {species.population}; "
-                    "card discarded to the Nature discard"
+                    f"card discarded to the {discard_pile_name}"
                 )
                 return
 
-        if state.nature_discard is not None and card in state.nature_discard:
+        discard_pile_name = self.discard_pile_name(state, card)
+        if discard_pile_name is not None:
             self.write(
-                f"  {player.name}: {self.card_name(card)} -> discarded to the Nature discard"
+                f"  {player.name}: {self.card_name(card)} -> "
+                f"discarded to the {discard_pile_name}"
             )
         else:
             self.write(f"  {player.name}: {self.card_name(card)} -> returned to hand")
@@ -153,17 +197,20 @@ class GameLogger:
         self._original_assign_leftover(state, player, temporary_hand, increase)
         self.adaptation_event(state, player, card, before)
 
+    # ELEPHANT_GRAVEYARD
     def _trace_preparation(self) -> None:
         assert self._original_preparation is not None
         self._original_preparation()
         self.write(f"\nROUND {self.state.current_round} - PREPARATION")
         self.write(
             f"First player: {self.state.players[self.state.first_player_index].name}; "
-            f"watering hole: {self.state.watering_hole_plant}"
+            f"watering hole: {self.watering_hole_description()}"
         )
+        self._write_elephant_graveyard("after preparation")
         for player in self.state.players:
             self.player_board(player)
 
+    # ELEPHANT_GRAVEYARD
     def _trace_adaptation(self) -> None:
         assert self._original_adaptation is not None
         self.write(f"\nROUND {self.state.current_round} - ADAPTATION")
@@ -171,6 +218,7 @@ class GameLogger:
         self.write("Species at the end of adaptation:")
         for player in self.state.players:
             self.player_board(player)
+        self._write_elephant_graveyard("after adaptation")
 
     def _record_feeding_action(self, action: str) -> None:
         if self._feeding_actions is not None:
@@ -180,22 +228,22 @@ class GameLogger:
         assert self._original_feeding_turn is not None
         self._feeding_actions = []
         self._original_feeding_turn(state, player, rng)
-        self.write(f"  {player.name} feeding turn:")
         if self._feeding_actions:
-            for action in self._feeding_actions:
-                self.write(f"    {action}")
+            self.write(f"  {player.name} turn: " + "; ".join(self._feeding_actions))
         elif player.passing:
-            self.write("    passes (no hungry species)")
+            self.write(f"  {player.name} turn: passes")
         else:
-            self.write("    no feeding action")
+            self.write(f"  {player.name} turn: no action")
         self._feeding_actions = None
 
-    def _trace_forage(self, state: GameState, species: Species) -> None:
+    def _trace_forage(self, state: GameState, species: Species, food_type: str) -> None:
         assert self._original_forage is not None
-        before_food = species.plant_food
-        self._original_forage(state, species)
+        before_food = species.eaten_food[food_type]
+        self._original_forage(state, species, food_type)
+        amount = species.eaten_food[food_type] - before_food
+        food_name = {PLANT: "plant", MEAT: "meat", BAMBOO: "bamboo"}[food_type]
         self._record_feeding_action(
-            f"{self.species_id(species)} ate " f"{species.plant_food - before_food} plant food"
+            f"{self.species_id(species)} ate {amount} {food_name} food"
         )
 
     def _trace_hunt(self, state: GameState, player: Player, species: Species) -> bool:
@@ -209,15 +257,14 @@ class GameLogger:
         hunted = self._original_hunt(state, player, species)
         if hunted:
             prey_losses = [
-                f"{self.species_id(candidate)} lost "
-                f"{before_population - candidate.population} population"
+                f"{self.species_id(candidate)} -{before_population - candidate.population} pop"
                 for candidate, before_population in before_populations.items()
                 if candidate.population < before_population
             ]
-            details = ", ".join(prey_losses) or "prey population unchanged"
+            prey_details = ", ".join(prey_losses) or "prey unchanged"
             self._record_feeding_action(
                 f"{self.species_id(species)} ate "
-                f"{species.meat_food - before_meat} meat food by hunting; {details}"
+                f"{species.meat_food - before_meat} meat food (hunt; {prey_details})"
             )
         return hunted
 
@@ -245,80 +292,73 @@ class GameLogger:
             return
 
         trigger_details = {
-            TUSKED.effect_id: ("Tusked", "the watering hole emptied"),
-            SCAVENGING.effect_id: ("Scavenging", "after a successful hunt"),
-            OPPORTUNISTIC.effect_id: (
-                "Opportunistic",
-                "after feeding while plants remained",
-            ),
+            TUSKED.effect_id: ("Tusked", "hole emptied"),
+            SCAVENGING.effect_id: ("Scavenging", "successful hunt"),
+            OPPORTUNISTIC.effect_id: ("Opportunistic", "plants remained"),
         }
         trait_name, trigger_reason = trigger_details.get(trait_id, (trait_id, "triggered"))
         for species, previous_food in before_food.items():
             food_eaten = species.total_food - previous_food
             if food_eaten > 0:
-                self._write_trait_trigger(
-                    species,
-                    trait_id,
-                    trait_name,
-                    trigger_reason,
-                    food_type,
-                    food_eaten,
-                    trigger_counts,
+                copies = trigger_counts[species]
+                social_copies = species.trait_count(SOCIAL.effect_id)
+                social_note = f", Social x{social_copies}" if social_copies else ""
+                self._record_feeding_action(
+                    f"{self.species_id(species)} ate {food_eaten} "
+                    f"{food_type.removesuffix('_food')} food "
+                    f"({trait_name} x{copies} trigger{social_note}; {trigger_reason})"
                 )
-
-    def _write_trait_trigger(
-        self,
-        species: Species,
-        trait_id: str,
-        trait_name: str,
-        trigger_reason: str,
-        food_type: str,
-        food_eaten: int,
-        trigger_counts: dict[Species, int],
-    ) -> None:
-        copies = trigger_counts[species]
-        social_copies = species.trait_count(SOCIAL.effect_id)
-        social_details = (
-            f"; {social_copies} Social " f"{'copy' if social_copies == 1 else 'copies'}"
-            if social_copies
-            else ""
-        )
-        self._record_feeding_action(
-            f"{self.species_id(species)} ate {food_eaten} "
-            f"{food_type.removesuffix('_food')} food from "
-            f"{trait_name} trigger ({copies} "
-            f"{'copy' if copies == 1 else 'copies'}"
-            f"{social_details}; {trigger_reason})"
-        )
 
     def _trace_starve(self, state: GameState, species: Species, player: Player) -> None:
         assert self._original_starve is not None
         before_population = species.population
         self._original_starve(state, species, player)
-        status = "extinct" if species not in player.species else f"population {species.population}"
+        status = "extinct" if species not in player.species else str(species.population)
         self._record_feeding_action(
-            f"{self.species_id(species)} starved " f"(population {before_population} to {status})"
+            f"{self.species_id(species)} starved ({before_population} -> {status})"
         )
 
-    def _trace_discard(self, state: GameState, player: Player, rng) -> None:
+    # ELEPHANT_GRAVEYARD
+    def _trace_eat_from_graveyard(self, state: GameState, player: Player) -> bool:
+        assert self._original_eat_from_graveyard is not None
+        before_food = {species: species.meat_food for species in player.species}
+        successful = self._original_eat_from_graveyard(state, player)
+        for species, previous_food in before_food.items():
+            amount = species.meat_food - previous_food
+            if amount > 0:
+                self._record_feeding_action(
+                    f"{self.species_id(species)} ate {amount} meat food "
+                    "(Elephant Graveyard)"
+                )
+        return successful
+
+    def _trace_discard(self, state: GameState, player: Player, rng, food_type: str) -> None:
         assert self._original_discard is not None
-        assert state.nature_discard is not None
-        previous_discard_size = len(state.nature_discard)
-        self._original_discard(state, player, rng)
-        for card in state.nature_discard[previous_discard_size:]:
+        previous_hand = list(player.hand)
+        self._original_discard(state, player, rng, food_type)
+        remaining_ids = {id(card) for card in player.hand}
+        discarded_cards = [card for card in previous_hand if id(card) not in remaining_ids]
+        food_name = {PLANT: "plant", MEAT: "meat", BAMBOO: "bamboo"}[food_type]
+        for card in discarded_cards:
+            discard_pile_name = self.discard_pile_name(state, card)
+            if discard_pile_name is None:
+                raise RuntimeError("Watering-hole discard card was not found in a discard pile.")
             self._record_feeding_action(
-                f"{player.name} discarded {self.card_name(card)} for "
-                f"{card.food_value} plant food"
+                f"discarded {self.card_name(card)} (+{card.food_value} {food_name}; "
+                f"{discard_pile_name})"
             )
 
+    # ELEPHANT_GRAVEYARD
     def _trace_feeding(self) -> None:
         assert self._original_feeding is not None
         self.write(f"\nROUND {self.state.current_round} - FEEDING")
-        self.write(f"Watering hole before feeding: {self.state.watering_hole_plant}")
+        self.write(f"Watering hole before feeding: {self.watering_hole_description()}")
+        self._write_elephant_graveyard("before feeding")
         self._original_feeding()
-        self.write(f"Watering hole after feeding: {self.state.watering_hole_plant}")
+        self.write(f"Watering hole after feeding: {self.watering_hole_description()}")
+        self._write_elephant_graveyard("after feeding")
         for player in self.state.players:
-            self.write(f"  {player.name} species after feeding:")
+            self.write(f"  {player.name} after feeding:")
             for species in player.species:
                 self.write(
                     f"    {self.species_description(species)}; "
@@ -333,22 +373,84 @@ class GameLogger:
             for player in self.state.players
             for species in player.species
         }
-        food_scores = {
-            player: sum(species.total_food for species in player.species)
+        before_food = {
+            species: species.eaten_food.copy()
             for player in self.state.players
+            for species in player.species
         }
         self.write(f"\nROUND {self.state.current_round} - SCORING")
         self._original_scoring()
         for player in self.state.players:
             points_gained = player.score - before_scores[player]
-            end_game_bonus = points_gained - food_scores[player]
+            end_game_bonus = (
+                2 * len(player.species)
+                if self.state.current_round == self.state.total_rounds
+                else 0
+            )
+            food_points = points_gained - end_game_bonus
             self.write(
-                f"  {player.name} scored {food_scores[player]} food points "
+                f"  {player.name} scored {food_points} food points "
                 f"(total points gained: {points_gained}"
                 + (f", surviving-species bonus: {end_game_bonus}" if end_game_bonus else "")
                 + f"); score={player.score}"
             )
             for species in player.species:
+                bamboo_food = before_food[species][BAMBOO]
+                trait_ids = {
+                    card.trait.effect_id for card in before_species[species][1]
+                }
+                # BAMBOO_GROVE
+                long_digestion_cards = [
+                    card
+                    for card in before_species[species][1]
+                    if card.trait.effect_id == LONG_DIGESTION.effect_id
+                ]
+                if bamboo_food:
+                    if MONOPHAGOUS.effect_id in trait_ids:
+                        bamboo_outcome = "scored"
+                    elif (
+                        long_digestion_cards
+                        and long_digestion_cards[0] in species.trait_cards
+                    ):
+                        bamboo_outcome = (
+                            "scored"
+                            if self.state.current_round == self.state.total_rounds
+                            else "stored"
+                        )
+                    else:
+                        bamboo_outcome = "discarded"
+                    self.write(
+                        f"    {self.species_id(species)} bamboo food: "
+                        f"{bamboo_food} {bamboo_outcome}"
+                    )
+                scored_stored_bamboo = sum(
+                    card.stored_food[BAMBOO]
+                    for card in species.trait_cards
+                    if card.trait.effect_id == LONG_DIGESTION.effect_id
+                )
+                if self.state.current_round == self.state.total_rounds and scored_stored_bamboo:
+                    self.write(
+                        f"    {self.species_id(species)} stored bamboo food: "
+                        f"{scored_stored_bamboo} scored"
+                    )
+
+                scored_plant = before_food[species][PLANT]
+                scored_meat = before_food[species][MEAT]
+                scored_bamboo = before_food[species][BAMBOO]
+                # BAMBOO_GROVE
+                if BAMBOO_GROVE in self.state.modules:
+                    if MONOPHAGOUS.effect_id in trait_ids:
+                        scored_plant = 0
+                        scored_meat = 0
+                    else:
+                        scored_bamboo = 0
+                    if self.state.current_round == self.state.total_rounds:
+                        scored_bamboo += scored_stored_bamboo
+                self.write(
+                    f"    {self.species_id(species)} scored food: "
+                    f"{scored_plant} plant, {scored_meat} meat, "
+                    f"{scored_bamboo} bamboo"
+                )
                 self._write_scoring_changes(species, before_species[species])
 
     def _write_scoring_changes(
@@ -377,6 +479,7 @@ class GameLogger:
         self._original_forage = FeedingRules.forage
         self._original_hunt = FeedingRules.hunt
         self._original_starve = FeedingRules.starve
+        self._original_eat_from_graveyard = FeedingRules.eat_from_elephant_graveyard
         self._original_trigger_trait_feeding = FeedingRules._trigger_trait_feeding
         self._original_discard = ActionApplier.discard_card_for_watering_hole
 
@@ -406,6 +509,11 @@ class GameLogger:
             patch.object(FeedingRules, "starve", side_effect=self._trace_starve),
             patch.object(
                 FeedingRules,
+                "eat_from_elephant_graveyard",
+                side_effect=self._trace_eat_from_graveyard,
+            ),
+            patch.object(
+                FeedingRules,
                 "_trigger_trait_feeding",
                 side_effect=self._trace_trait_trigger,
             ),
@@ -417,6 +525,7 @@ class GameLogger:
         ):
             engine.run_game()
 
+    # ELEPHANT_GRAVEYARD
     def _write_setup(self, engine: GameEngine, game_number: int) -> None:
         self.write("FULL GAME SETUP")
         self.write(f"Game number: {game_number}")
@@ -426,13 +535,26 @@ class GameLogger:
             f"round_one_population={self.state.difficulty.round_one_population}, "
             f"cards_to_draw={self.state.difficulty.cards_to_draw}"
         )
-        self.write(f"Promo cards: {engine.promo}")
+        self.write(f"Nature promo cards: {engine.nature_promo}")
+        self.write(
+            "Module promo cards: "
+            + (", ".join(sorted(engine.promo_modules)) if engine.promo_modules else "none")
+        )
+        self.write(f"Modules: {', '.join(engine.modules) if engine.modules else 'none'}")
+        self.write(
+            "Minimodules: "
+            + (", ".join(engine.minimodules) if engine.minimodules else "none")
+        )
+        self._write_elephant_graveyard()
         self.write(f"Players: {', '.join(player.name for player in self.state.players)}")
         self.write(f"Rounds: {self.state.total_rounds}")
         self.write(f"First player: {self.state.players[self.state.first_player_index].name}")
+        # BAMBOO_GROVE
         self.write(
             f"Watering hole: {self.state.watering_hole_plant}; "
-            f"plant added per round: {self.state.plant_per_round}"
+            f"plant added per round: {self.state.plant_per_round}; "
+            f"bamboo: {self.state.watering_hole_bamboo}; "
+            f"bamboo added per round: {getattr(self.state, 'bamboo_per_round', 0)}"
         )
         if self.state.food_card is not None:
             self.write(f"Setup food card: {self.card_name(self.state.food_card)}")
@@ -440,6 +562,12 @@ class GameLogger:
             f"Nature deck: {len(self.state.nature_deck)} cards; "
             f"Nature discard: {len(self.state.nature_discard)} cards"
         )
+        for module, module_deck in self.state.module_decks.items():
+            module_name = module.replace("_", " ").title()
+            self.write(
+                f"{module_name} deck: {len(module_deck.deck)} cards; "
+                f"{module_name} discard: {len(module_deck.discard)} cards"
+            )
         nature_cards = [*self.state.nature_deck, *self.state.nature_discard]
         if self.state.food_card is not None:
             nature_cards.append(self.state.food_card)
@@ -460,7 +588,7 @@ class GameLogger:
         *,
         game_number: int,
     ) -> GameState:
-        """Run and log one game, writing the complete trace to ``output_path``."""
+        """Run and log one game, writing a concise trace to ``output_path``."""
         self.lines.clear()
         self.species_ids.clear()
         self._state = engine.setup_game()

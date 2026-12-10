@@ -2,10 +2,13 @@
 
 import argparse
 import csv
+import io
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import TypeAlias
 
 from ..analysis import (
+    PlayerOutcomeStats,
     SoloSpeciesStats,
     TraitAssignmentCounts,
     TraitAssignmentParser,
@@ -18,7 +21,16 @@ AnalysisCounts: TypeAlias = (
     | dict[str, dict[int, TraitRoundFoodStats]]
     | dict[tuple[str, ...], TraitCombinationStats]
     | dict[str, SoloSpeciesStats]
+    | dict[str, PlayerOutcomeStats]
 )
+
+_ANALYSES = {
+    "trait_assignments": (None, "trait_assignment_counts.csv"),
+    "food_by_trait": ("food_by_trait", "trait_food_by_round.csv"),
+    "trait_combinations": ("trait_combinations", "trait_combinations.csv"),
+    "solo_species": ("solo_species", "solo_species_stats.csv"),
+    "player_positions": ("player_positions", "player_position_stats.csv"),
+}
 
 
 def _write_assignment_csv(writer, counts: dict[str, TraitAssignmentCounts]) -> None:
@@ -34,89 +46,260 @@ def _write_assignment_csv(writer, counts: dict[str, TraitAssignmentCounts]) -> N
         )
 
 
+# ELEPHANT_GRAVEYARD
 def _write_food_csv(
     writer,
     counts: dict[str, dict[int, TraitRoundFoodStats]],
+    *,
+    includes_bamboo_grove: bool = False,
+    includes_elephant_graveyard: bool = False,
 ) -> None:
-    writer.writerow(("trait", "round", "species_count", "total_food", "average_food"))
+    header = [
+        "trait",
+        "round",
+        "species_count",
+        "total_food",
+        "plant_food",
+        "meat_food",
+    ]
+    if includes_bamboo_grove:
+        header.append("bamboo_food")
+    header.append("average_food")
+    # ELEPHANT_GRAVEYARD
+    if includes_elephant_graveyard:
+        header.append("food_eaten_from_eg")
+    writer.writerow(header)
     for trait, rounds in counts.items():
         for round_number, stats in rounds.items():
-            writer.writerow(
-                (
-                    trait,
-                    round_number,
-                    stats.species_count,
-                    stats.total_food,
-                    f"{stats.average_food:.2f}",
-                )
-            )
+            row = [
+                trait,
+                round_number,
+                stats.species_count,
+                stats.total_food,
+                stats.total_plant_food,
+                stats.total_meat_food,
+            ]
+            if includes_bamboo_grove:
+                row.append(stats.total_bamboo_food)
+            row.append(f"{stats.average_food:.2f}")
+            # ELEPHANT_GRAVEYARD
+            if includes_elephant_graveyard:
+                row.append(stats.total_elephant_graveyard_food)
+            writer.writerow(row)
 
 
+# ELEPHANT_GRAVEYARD
 def _write_combination_csv(
     writer,
     counts: dict[tuple[str, ...], TraitCombinationStats],
+    *,
+    includes_bamboo_grove: bool = False,
+    includes_elephant_graveyard: bool = False,
 ) -> None:
-    writer.writerow(
+    header = [
+        "trait_combination",
+        "species_rounds_present",
+        "times_extinct",
+        "extinction_rate",
+        "total_food",
+        "plant_food",
+        "meat_food",
+    ]
+    if includes_bamboo_grove:
+        header.append("bamboo_food")
+    header.extend(
         (
-            "trait_combination",
-            "species_rounds_present",
-            "times_extinct",
-            "extinction_rate",
-            "total_food",
             "average_food_per_species_round",
             "total_population_at_start_of_feeding",
             "total_lost_population",
             "average_lost_population",
         )
     )
+    # ELEPHANT_GRAVEYARD
+    if includes_elephant_graveyard:
+        header.append("food_eaten_from_eg")
+    writer.writerow(header)
     for combination, stats in counts.items():
         combination_name = "No traits" if not combination else " + ".join(combination)
-        writer.writerow(
+        row = [
+            combination_name,
+            stats.species_rounds_present,
+            stats.times_extinct,
+            f"{stats.extinction_rate:.2%}",
+            stats.total_food,
+            stats.total_plant_food,
+            stats.total_meat_food,
+        ]
+        if includes_bamboo_grove:
+            row.append(stats.total_bamboo_food)
+        row.extend(
             (
-                combination_name,
-                stats.species_rounds_present,
-                stats.times_extinct,
-                f"{stats.extinction_rate:.2%}",
-                stats.total_food,
                 f"{stats.average_food_per_round:.2f}",
                 stats.total_population_at_start_of_feeding,
                 stats.total_lost_population,
                 f"{stats.average_lost_population:.2f}",
             )
         )
+        # ELEPHANT_GRAVEYARD
+        if includes_elephant_graveyard:
+            row.append(stats.total_elephant_graveyard_food)
+        writer.writerow(row)
 
 
+# ELEPHANT_GRAVEYARD
 def _write_solo_species_csv(
     writer,
     counts: dict[str, SoloSpeciesStats],
+    *,
+    includes_bamboo_grove: bool = False,
+    includes_elephant_graveyard: bool = False,
 ) -> None:
-    writer.writerow(
+    header = [
+        "solo_species",
+        "species_rounds_present",
+        "times_extinct",
+        "extinction_rate",
+        "total_food",
+        "plant_food",
+        "meat_food",
+    ]
+    if includes_bamboo_grove:
+        header.append("bamboo_food")
+    header.extend(
         (
-            "solo_species",
-            "species_rounds_present",
-            "times_extinct",
-            "extinction_rate",
-            "total_food",
             "average_food_per_species_round",
             "total_population_at_start_of_feeding",
             "total_lost_population",
             "average_lost_population",
         )
     )
+    # ELEPHANT_GRAVEYARD
+    if includes_elephant_graveyard:
+        header.append("food_eaten_from_eg")
+    writer.writerow(header)
     for solo_species, stats in counts.items():
-        writer.writerow(
+        row = [
+            solo_species,
+            stats.species_rounds_present,
+            stats.times_extinct,
+            f"{stats.extinction_rate:.2%}",
+            stats.total_food,
+            stats.total_plant_food,
+            stats.total_meat_food,
+        ]
+        if includes_bamboo_grove:
+            row.append(stats.total_bamboo_food)
+        row.extend(
             (
-                solo_species,
-                stats.species_rounds_present,
-                stats.times_extinct,
-                f"{stats.extinction_rate:.2%}",
-                stats.total_food,
                 f"{stats.average_food_per_round:.2f}",
                 stats.total_population_at_start_of_feeding,
                 stats.total_lost_population,
                 f"{stats.average_lost_population:.2f}",
             )
         )
+        # ELEPHANT_GRAVEYARD
+        if includes_elephant_graveyard:
+            row.append(stats.total_elephant_graveyard_food)
+        writer.writerow(row)
+
+
+def _format_most_played_trait(stats: PlayerOutcomeStats) -> str:
+    if not stats.most_played_traits:
+        return "None"
+    return "; ".join(
+        f"{trait} ({count})" for trait, count in stats.most_played_traits
+    )
+
+
+# ELEPHANT_GRAVEYARD
+def _write_player_position_csv(
+    writer,
+    counts: dict[str, PlayerOutcomeStats],
+    *,
+    includes_bamboo_grove: bool = False,
+    includes_elephant_graveyard: bool = False,
+) -> None:
+    winner = counts["winning_player"]
+    loser = counts["losing_player"]
+    tied = counts["tied_player"]
+    rows = [
+        (
+            "First player",
+            winner.first_player_count,
+            loser.first_player_count,
+            tied.first_player_count,
+        ),
+        (
+            "Second player",
+            winner.second_player_count,
+            loser.second_player_count,
+            tied.second_player_count,
+        ),
+        ("Total food scored", winner.total_food, loser.total_food, tied.total_food),
+        ("Plant scored", winner.plant_food, loser.plant_food, tied.plant_food),
+        ("Meat scored", winner.meat_food, loser.meat_food, tied.meat_food),
+        (
+            "Most played trait",
+            _format_most_played_trait(winner),
+            _format_most_played_trait(loser),
+            _format_most_played_trait(tied),
+        ),
+        (
+            "Total population given",
+            winner.total_population_given,
+            loser.total_population_given,
+            tied.total_population_given,
+        ),
+        (
+            "Total population lost",
+            winner.total_population_lost,
+            loser.total_population_lost,
+            tied.total_population_lost,
+        ),
+        (
+            "Extinction rate",
+            f"{winner.extinct_species}/{winner.total_species} "
+            f"({winner.extinction_rate:.2%})",
+            f"{loser.extinct_species}/{loser.total_species} "
+            f"({loser.extinction_rate:.2%})",
+            f"{tied.extinct_species}/{tied.total_species} "
+            f"({tied.extinction_rate:.2%})",
+        ),
+    ]
+    # ELEPHANT_GRAVEYARD
+    if includes_elephant_graveyard:
+        rows.append(
+            (
+                "Food from Elephant Graveyard",
+                winner.elephant_graveyard_food,
+                loser.elephant_graveyard_food,
+                tied.elephant_graveyard_food,
+            )
+        )
+    if includes_bamboo_grove:
+        rows.append(
+            ("Bamboo scored", winner.bamboo_food, loser.bamboo_food, tied.bamboo_food)
+        )
+    writer.writerow(("metric", "winning_player", "losing_player", "tied_player"))
+    writer.writerows(rows)
+
+
+# ELEPHANT_GRAVEYARD
+def _print_player_position_counts(
+    counts: dict[str, PlayerOutcomeStats],
+    *,
+    includes_bamboo_grove: bool = False,
+    includes_elephant_graveyard: bool = False,
+) -> None:
+    output = io.StringIO()
+    _write_player_position_csv(
+        csv.writer(output),
+        counts,
+        includes_bamboo_grove=includes_bamboo_grove,
+        includes_elephant_graveyard=includes_elephant_graveyard,
+    )
+    for row in csv.reader(output.getvalue().splitlines()):
+        print(" | ".join(row))
 
 
 def _print_assignment_counts(counts: dict[str, TraitAssignmentCounts]) -> None:
@@ -125,64 +308,133 @@ def _print_assignment_counts(counts: dict[str, TraitAssignmentCounts]) -> None:
         print(f"{trait} | {trait_counts.winner} | {trait_counts.loser} | " f"{trait_counts.tied}")
 
 
+# ELEPHANT_GRAVEYARD
 def _print_food_counts(
     counts: dict[str, dict[int, TraitRoundFoodStats]],
+    *,
+    includes_bamboo_grove: bool = False,
+    includes_elephant_graveyard: bool = False,
 ) -> None:
-    print("Trait | Round | Species with trait | Total food | Average food")
+    header = "Trait | Round | Species with trait | Total food | Plant food | Meat food"
+    if includes_bamboo_grove:
+        header += " | Bamboo food"
+    header += " | Average food"
+    # ELEPHANT_GRAVEYARD
+    if includes_elephant_graveyard:
+        header += " | Food eaten from the EG"
+    print(header)
     for trait, rounds in counts.items():
         for round_number, stats in rounds.items():
-            print(
+            row = (
                 f"{trait} | {round_number} | {stats.species_count} | "
-                f"{stats.total_food} | {stats.average_food:.2f}"
+                f"{stats.total_food} | {stats.total_plant_food} | "
+                f"{stats.total_meat_food}"
             )
+            if includes_bamboo_grove:
+                row += f" | {stats.total_bamboo_food}"
+            row += f" | {stats.average_food:.2f}"
+            # ELEPHANT_GRAVEYARD
+            if includes_elephant_graveyard:
+                row += f" | {stats.total_elephant_graveyard_food}"
+            print(row)
 
 
+# ELEPHANT_GRAVEYARD
 def _print_combination_counts(
     counts: dict[tuple[str, ...], TraitCombinationStats],
+    *,
+    includes_bamboo_grove: bool = False,
+    includes_elephant_graveyard: bool = False,
 ) -> None:
-    print(
+    header = (
         "Trait combination | Species-rounds present | Extinctions | Total food | "
-        "Average food/species-round | Starting population | Population lost"
+        "Plant food | Meat food"
     )
+    if includes_bamboo_grove:
+        header += " | Bamboo food"
+    header += " | Average food/species-round | Starting population | Population lost"
+    # ELEPHANT_GRAVEYARD
+    if includes_elephant_graveyard:
+        header += " | Food eaten from the EG"
+    print(header)
     for combination, stats in counts.items():
         combination_name = "No traits" if not combination else " + ".join(combination)
-        print(
+        row = (
             f"{combination_name} | {stats.species_rounds_present} | "
             f"{stats.times_extinct} | {stats.total_food} | "
-            f"{stats.average_food_per_round:.2f} | "
+            f"{stats.total_plant_food} | {stats.total_meat_food}"
+        )
+        if includes_bamboo_grove:
+            row += f" | {stats.total_bamboo_food}"
+        row += (
+            f" | {stats.average_food_per_round:.2f} | "
             f"{stats.total_population_at_start_of_feeding} | "
             f"{stats.total_lost_population} | "
             f"{stats.average_lost_population:.2f}"
         )
+        # ELEPHANT_GRAVEYARD
+        if includes_elephant_graveyard:
+            row += f" | {stats.total_elephant_graveyard_food}"
+        print(row)
 
 
-def _print_solo_species_counts(counts: dict[str, SoloSpeciesStats]) -> None:
-    print(
+# ELEPHANT_GRAVEYARD
+def _print_solo_species_counts(
+    counts: dict[str, SoloSpeciesStats],
+    *,
+    includes_bamboo_grove: bool = False,
+    includes_elephant_graveyard: bool = False,
+) -> None:
+    header = (
         "Solo species | Species-rounds present | Extinctions | Total food | "
-        "Average food/species-round | Starting population | Population lost"
+        "Plant food | Meat food"
     )
+    if includes_bamboo_grove:
+        header += " | Bamboo food"
+    header += " | Average food/species-round | Starting population | Population lost"
+    # ELEPHANT_GRAVEYARD
+    if includes_elephant_graveyard:
+        header += " | Food eaten from the EG"
+    print(header)
     for solo_species, stats in counts.items():
-        print(
+        row = (
             f"{solo_species} | {stats.species_rounds_present} | "
             f"{stats.times_extinct} | {stats.total_food} | "
-            f"{stats.average_food_per_round:.2f} | "
+            f"{stats.total_plant_food} | {stats.total_meat_food}"
+        )
+        if includes_bamboo_grove:
+            row += f" | {stats.total_bamboo_food}"
+        row += (
+            f" | {stats.average_food_per_round:.2f} | "
             f"{stats.total_population_at_start_of_feeding} | "
             f"{stats.total_lost_population} | "
             f"{stats.average_lost_population:.2f}"
         )
+        # ELEPHANT_GRAVEYARD
+        if includes_elephant_graveyard:
+            row += f" | {stats.total_elephant_graveyard_food}"
+        print(row)
 
 
+# ELEPHANT_GRAVEYARD
 def _parse_counts(options: argparse.Namespace) -> AnalysisCounts:
     trait_parser = TraitAssignmentParser()
-    if options.solo_species:
-        return trait_parser.parse_solo_species(options.log_directory)
-    if options.trait_combinations:
-        return trait_parser.parse_trait_combinations(options.log_directory)
-    if options.food_by_trait:
-        return trait_parser.parse_food_by_trait(options.log_directory)
-    return trait_parser.parse_folder(options.log_directory)
+    if getattr(options, "player_position", False):
+        counts = trait_parser.parse_winner_loser(options.log_directory)
+    elif options.solo_species:
+        counts = trait_parser.parse_solo_species(options.log_directory)
+    elif options.trait_combinations:
+        counts = trait_parser.parse_trait_combinations(options.log_directory)
+    elif options.food_by_trait:
+        counts = trait_parser.parse_food_by_trait(options.log_directory)
+    else:
+        counts = trait_parser.parse_folder(options.log_directory)
+    options.includes_elephant_graveyard = trait_parser.includes_elephant_graveyard
+    options.includes_bamboo_grove = trait_parser.includes_bamboo_grove
+    return counts
 
 
+# ELEPHANT_GRAVEYARD
 def _save_counts(options: argparse.Namespace, counts: AnalysisCounts) -> None:
     if options.output is None:
         return
@@ -190,25 +442,102 @@ def _save_counts(options: argparse.Namespace, counts: AnalysisCounts) -> None:
     options.output.parent.mkdir(parents=True, exist_ok=True)
     with options.output.open("w", encoding="utf-8", newline="") as output_file:
         writer = csv.writer(output_file)
-        if options.solo_species:
-            _write_solo_species_csv(writer, counts)
+        if getattr(options, "player_position", False):
+            _write_player_position_csv(
+                writer,
+                counts,
+                includes_bamboo_grove=options.includes_bamboo_grove,
+                includes_elephant_graveyard=options.includes_elephant_graveyard,
+            )
+        elif options.solo_species:
+            _write_solo_species_csv(
+                writer,
+                counts,
+                includes_bamboo_grove=options.includes_bamboo_grove,
+                includes_elephant_graveyard=options.includes_elephant_graveyard,
+            )
         elif options.trait_combinations:
-            _write_combination_csv(writer, counts)
+            _write_combination_csv(
+                writer,
+                counts,
+                includes_bamboo_grove=options.includes_bamboo_grove,
+                includes_elephant_graveyard=options.includes_elephant_graveyard,
+            )
         elif options.food_by_trait:
-            _write_food_csv(writer, counts)
+            _write_food_csv(
+                writer,
+                counts,
+                includes_bamboo_grove=options.includes_bamboo_grove,
+                includes_elephant_graveyard=options.includes_elephant_graveyard,
+            )
         else:
             _write_assignment_csv(writer, counts)
 
 
+# ELEPHANT_GRAVEYARD
 def _display_counts(options: argparse.Namespace, counts: AnalysisCounts) -> None:
-    if options.solo_species:
-        _print_solo_species_counts(counts)
+    if getattr(options, "player_position", False):
+        _print_player_position_counts(
+            counts,
+            includes_bamboo_grove=options.includes_bamboo_grove,
+            includes_elephant_graveyard=options.includes_elephant_graveyard,
+        )
+    elif options.solo_species:
+        _print_solo_species_counts(
+            counts,
+            includes_bamboo_grove=options.includes_bamboo_grove,
+            includes_elephant_graveyard=options.includes_elephant_graveyard,
+        )
     elif options.trait_combinations:
-        _print_combination_counts(counts)
+        _print_combination_counts(
+            counts,
+            includes_bamboo_grove=options.includes_bamboo_grove,
+            includes_elephant_graveyard=options.includes_elephant_graveyard,
+        )
     elif options.food_by_trait:
-        _print_food_counts(counts)
+        _print_food_counts(
+            counts,
+            includes_bamboo_grove=options.includes_bamboo_grove,
+            includes_elephant_graveyard=options.includes_elephant_graveyard,
+        )
     else:
         _print_assignment_counts(counts)
+
+
+# ELEPHANT_GRAVEYARD
+def run_analysis(
+    log_directory: Path,
+    output_directory: Path,
+    analyses: Sequence[str],
+    progress_callback: Callable[[int, int], None] | None = None,
+) -> list[Path]:
+    """Run selected reports and return the paths of their CSV files."""
+    if not analyses:
+        raise ValueError("Select at least one analysis.")
+
+    unknown_analyses = set(analyses).difference(_ANALYSES)
+    if unknown_analyses:
+        raise ValueError(f"Unknown analysis: {', '.join(sorted(unknown_analyses))}")
+
+    output_paths = []
+    for completed, analysis in enumerate(analyses, start=1):
+        flag, filename = _ANALYSES[analysis]
+        options = argparse.Namespace(
+            log_directory=log_directory,
+            output=output_directory / filename,
+            food_by_trait=flag == "food_by_trait",
+            trait_combinations=flag == "trait_combinations",
+            solo_species=flag == "solo_species",
+            player_position=flag == "player_positions",
+            includes_elephant_graveyard=False,
+            includes_bamboo_grove=False,
+        )
+        counts = _parse_counts(options)
+        _save_counts(options, counts)
+        output_paths.append(options.output)
+        if progress_callback is not None:
+            progress_callback(completed, len(analyses))
+    return output_paths
 
 
 def main() -> int:
@@ -241,6 +570,12 @@ def main() -> int:
         "--solo-species",
         action="store_true",
         help="report round, extinction, food, and population stats by Solo species card",
+    )
+    analysis_group.add_argument(
+        "--player-positions",
+        "--winner-loser",
+        action="store_true",
+        help="compare player stats by win, loss, or tie and starting position",
     )
     options = parser.parse_args()
 

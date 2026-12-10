@@ -3,7 +3,10 @@ from random import Random
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from src.nature_solo_bot.const import BAMBOO, PLANT
+from src.nature_solo_bot.engine.action_applier import ActionApplier
 from src.nature_solo_bot.game.model.hunter_card import HunterCard
+from src.nature_solo_bot.game.model.modules import BAMBOO_GROVE
 from src.nature_solo_bot.game.model.player import Player
 from src.nature_solo_bot.game.model.solo_species import SoloSpecies
 from src.nature_solo_bot.game.model.species import Species
@@ -13,17 +16,138 @@ from src.nature_solo_bot.game.model.trait_cards import (
     AVID_FORAGER,
     CLAWED,
     FAST,
+    FOLIVORE,
     HORNED,
+    MONOPHAGOUS,
     OPPORTUNISTIC,
     PLATED,
+    ROOT_EATING,
     SCAVENGING,
     SOCIAL,
     TUSKED,
+    TERRITORIAL,
 )
 from src.nature_solo_bot.game.rules.feeding import FeedingRules
 
 
 class FeedingRulesTest(unittest.TestCase):
+    def test_game_state_has_bamboo_food_key_without_bamboo_grove(self):
+        state = GameState()
+
+        self.assertEqual(state.watering_hole_food[BAMBOO], 0)
+
+    # ELEPHANT_GRAVEYARD
+    def test_elephant_graveyard_string_name_triggers_population_loss_food(self):
+        state = GameState(minimodules=["Elephant Graveyard"])
+        species = Species(solo_card=SoloSpecies(), round_created=1)
+        species.population = 2
+        player = Player(name="Elephant Graveyard test")
+
+        ActionApplier.kill_one_population(state, species, player)
+
+        self.assertEqual(state.elephant_graveyard_meat, 1)
+
+    def test_bamboo_grove_discards_preferred_card_or_falls_back_to_other_deck(self):
+        nature_card = SimpleNamespace(deck="nature", food_value=2)
+        bamboo_card = SimpleNamespace(deck=BAMBOO_GROVE, food_value=3)
+
+        for food_type, hand, expected_card in (
+            ("bamboo_food", [nature_card, bamboo_card], bamboo_card),
+            ("plant_food", [nature_card, bamboo_card], nature_card),
+            ("bamboo_food", [nature_card], nature_card),
+            ("plant_food", [bamboo_card], bamboo_card),
+        ):
+            with self.subTest(food_type=food_type, hand=hand):
+                state = GameState(modules=[BAMBOO_GROVE])
+                player = Player(name="Food priority test")
+                player.hand = list(hand)
+
+                ActionApplier.discard_card_for_watering_hole(
+                    state, player, Random(1), food_type
+                )
+
+                self.assertIn(expected_card, state.trait_discard_pile(expected_card))
+                self.assertNotIn(expected_card, player.hand)
+
+    def test_monophagous_forager_uses_plant_only_when_bamboo_is_unavailable(self):
+        player = Player(name="Foraging player")
+        forager = Species(solo_card=SoloSpecies(), round_created=1)
+        forager.add_trait_card(TraitCard(MONOPHAGOUS), max_traits=3)
+        player.species.append(forager)
+        state = GameState(modules=[BAMBOO_GROVE])
+        state.players = [player]
+        state.watering_hole_plant = 2
+        state.watering_hole_bamboo = 1
+
+        self.assertEqual(
+            FeedingRules.food_type_eating_priorities(state, player, forager),
+            (1, "bamboo_food"),
+        )
+
+        state.watering_hole_bamboo = 0
+        self.assertEqual(
+            FeedingRules.food_type_eating_priorities(state, player, forager),
+            (2, "plant_food"),
+        )
+
+    def test_non_monophagous_forager_chooses_bamboo_for_greater_projected_trait_gain(self):
+        player = Player(name="Foraging player")
+        forager = Species(solo_card=SoloSpecies(), round_created=1)
+        opportunistic_species = Species(solo_card=SoloSpecies(), round_created=1)
+        opportunistic_species.population = 3
+        opportunistic_species.add_trait_card(TraitCard(OPPORTUNISTIC), max_traits=3)
+        player.species.extend([forager, opportunistic_species])
+        state = GameState(modules=[BAMBOO_GROVE])
+        state.players = [player]
+        state.watering_hole_plant = 1
+        state.watering_hole_bamboo = 1
+
+        FeedingRules.take_feeding_turn(state, player, Random(1))
+
+        self.assertEqual(forager.bamboo_food, 1)
+        self.assertEqual(forager.plant_food, 0)
+        self.assertEqual(opportunistic_species.meat_food, 2)
+        self.assertEqual(state.watering_hole_plant, 1)
+
+    def test_non_monophagous_forager_prefers_plant_when_projected_gains_tie(self):
+        player = Player(name="Foraging player")
+        forager = Species(solo_card=SoloSpecies(), round_created=1)
+        player.species.append(forager)
+        state = GameState(modules=[BAMBOO_GROVE])
+        state.players = [player]
+        state.watering_hole_plant = 1
+        state.watering_hole_bamboo = 1
+
+        self.assertEqual(
+            FeedingRules.food_type_eating_priorities(state, player, forager),
+            (1, "plant_food"),
+        )
+
+    def test_population_loss_discards_one_food_by_trait_priority(self):
+        for is_monophagous, expected_food_type in (
+            (True, "plant_food"),
+            (False, "bamboo_food"),
+        ):
+            with self.subTest(is_monophagous=is_monophagous):
+                species = Species(solo_card=SoloSpecies(), round_created=1)
+                species.population = 3
+                species.plant_food = 1
+                species.meat_food = 1
+                species.bamboo_food = 1
+                if is_monophagous:
+                    species.add_trait_card(TraitCard(MONOPHAGOUS), max_traits=3)
+
+                player = Player(name="Food priority test")
+                ActionApplier.kill_one_population(GameState(), species, player)
+
+                self.assertEqual(
+                    (species.plant_food, species.meat_food, species.bamboo_food),
+                    tuple(
+                        0 if food_type == expected_food_type else 1
+                        for food_type in ("plant_food", "meat_food", "bamboo_food")
+                    ),
+                )
+
     def test_avid_forager_discards_before_bonus_forage(self):
         player = Player(name="Foraging player")
         forager = Species(solo_card=SoloSpecies(), round_created=1)
@@ -91,6 +215,26 @@ class FeedingRulesTest(unittest.TestCase):
         self.assertEqual(hunter_scavenger.meat_food, 2)
         self.assertEqual(prey_scavenger.meat_food, 2)
         self.assertEqual(prey.population, 1)
+
+    def test_after_hunt_dispatches_scavenging_before_opportunistic(self):
+        state = GameState()
+        active_species = [Species(solo_card=SoloSpecies(), round_created=1)]
+        hunter = Species(solo_card=SoloSpecies(), round_created=1)
+
+        with patch.object(FeedingRules, "_trigger_trait_feeding") as trigger_trait:
+            FeedingRules._dispatch_after_hunt(
+                active_species,
+                hunter,
+                1,
+                state,
+                state.watering_hole_food,
+            )
+
+        triggered_traits = [call.args[1] for call in trigger_trait.call_args_list]
+        self.assertEqual(
+            triggered_traits,
+            [SCAVENGING.effect_id, OPPORTUNISTIC.effect_id],
+        )
 
     def test_each_scavenging_copy_triggers_independently(self):
         hunter_player = Player(name="Hunter")
@@ -194,6 +338,251 @@ class FeedingRulesTest(unittest.TestCase):
         self.assertEqual(state.watering_hole_plant, 2)
         self.assertEqual(opportunistic_species.meat_food, 2)
 
+    def test_opportunistic_triggers_after_each_avid_forager_forage(self):
+        player = Player(name="Foraging player")
+        forager = Species(solo_card=SoloSpecies(), round_created=1)
+        forager.population = 2
+        forager.add_trait_card(TraitCard(AVID_FORAGER), max_traits=3)
+        opportunistic_species = Species(solo_card=SoloSpecies(), round_created=1)
+        opportunistic_species.population = 4
+        opportunistic_species.add_trait_card(TraitCard(OPPORTUNISTIC), max_traits=3)
+        player.species.extend([forager, opportunistic_species])
+        state = GameState()
+        state.players = [player]
+        state.watering_hole_plant = 3
+
+        FeedingRules.take_feeding_turn(state, player, Random(1))
+
+        self.assertEqual(forager.plant_food, 2)
+        self.assertEqual(opportunistic_species.meat_food, 4)
+        self.assertEqual(state.watering_hole_plant, 1)
+
+    def test_folivore_triggers_for_other_species_but_not_the_forager(self):
+        player = Player(name="Foraging player")
+        forager = Species(solo_card=SoloSpecies(), round_created=1)
+        forager.population = 2
+        forager.add_trait_card(TraitCard(FOLIVORE), max_traits=3)
+        folivore = Species(solo_card=SoloSpecies(), round_created=1)
+        folivore.population = 2
+        folivore.add_trait_card(TraitCard(FOLIVORE), max_traits=3)
+        player.species.extend([forager, folivore])
+        state = GameState(modules=[BAMBOO_GROVE])
+        state.players = [player]
+        state.watering_hole_plant = 3
+
+        FeedingRules.take_feeding_turn(state, player, Random(1))
+
+        self.assertEqual(forager.plant_food, 1)
+        self.assertEqual(folivore.plant_food, 1)
+
+    def test_root_eating_triggers_after_a_forage(self):
+        player = Player(name="Foraging player")
+        forager = Species(solo_card=SoloSpecies(), round_created=1)
+        forager.population = 3
+        forager.add_trait_card(TraitCard(ROOT_EATING), max_traits=3)
+        player.species.append(forager)
+        state = GameState(modules=[BAMBOO_GROVE])
+        state.players = [player]
+        state.watering_hole_plant = 5
+
+        FeedingRules.take_feeding_turn(state, player, Random(1))
+
+        self.assertEqual(forager.plant_food, 2)
+        self.assertEqual(state.watering_hole_plant, 3)
+
+    def test_root_eating_emptying_watering_hole_triggers_tusked(self):
+        player = Player(name="Foraging player")
+        forager = Species(solo_card=SoloSpecies(), round_created=1)
+        forager.population = 2
+        forager.add_trait_card(TraitCard(ROOT_EATING), max_traits=3)
+        tusked = Species(solo_card=SoloSpecies(), round_created=1)
+        tusked.population = 2
+        tusked.add_trait_card(TraitCard(TUSKED), max_traits=3)
+        player.species.extend([forager, tusked])
+        state = GameState(modules=[BAMBOO_GROVE])
+        state.players = [player]
+        state.watering_hole_plant = 1
+        state.watering_hole_bamboo = 1
+
+        FeedingRules.take_feeding_turn(state, player, Random(1))
+
+        self.assertEqual(tusked.meat_food, 1)
+        self.assertEqual(state.total_watering_hole_food, 0)
+
+    def test_territorial_stored_food_supports_avid_forager_bonus_feeding(self):
+        player = Player(name="Foraging player")
+        forager = Species(solo_card=SoloSpecies(), round_created=1)
+        forager.population = 2
+        territorial_card = TraitCard(TERRITORIAL)
+        territorial_card.stored_food[PLANT] = 2
+        forager.add_trait_card(territorial_card, max_traits=3)
+        forager.add_trait_card(TraitCard(AVID_FORAGER), max_traits=3)
+        folivore = Species(solo_card=SoloSpecies(), round_created=1)
+        folivore.population = 2
+        folivore.add_trait_card(TraitCard(FOLIVORE), max_traits=3)
+        player.species.extend([forager, folivore])
+        state = GameState(modules=[BAMBOO_GROVE])
+        state.players = [player]
+        state.watering_hole_plant = 0
+
+        FeedingRules.take_feeding_turn(state, player, Random(1))
+
+        self.assertEqual(forager.plant_food, 2)
+        self.assertEqual(territorial_card.stored_food[PLANT], 0)
+        self.assertEqual(folivore.plant_food, 2)
+
+    def test_monophagous_territorial_prefers_refillable_bamboo_watering_hole_food(self):
+        player = Player(name="Foraging player")
+        forager = Species(solo_card=SoloSpecies(), round_created=1)
+        forager.population = 2
+        territorial_card = TraitCard(TERRITORIAL)
+        territorial_card.stored_food[BAMBOO] = 2
+        forager.add_trait_card(TraitCard(MONOPHAGOUS), max_traits=3)
+        forager.add_trait_card(territorial_card, max_traits=3)
+        bamboo_card = SimpleNamespace(deck=BAMBOO_GROVE, food_value=3)
+        player.hand = [bamboo_card]
+        player.species.append(forager)
+        state = GameState(modules=[BAMBOO_GROVE])
+        state.players = [player]
+        state.watering_hole_bamboo = 0
+        state.watering_hole_plant = 1
+
+        FeedingRules.take_feeding_turn(state, player, Random(1))
+
+        self.assertEqual(forager.bamboo_food, 1)
+        self.assertEqual(territorial_card.stored_food[BAMBOO], 2)
+        self.assertEqual(state.watering_hole_bamboo, 2)
+        self.assertEqual(player.hand, [])
+
+    def test_monophagous_territorial_prefers_plant_watering_hole_food(self):
+        player = Player(name="Foraging player")
+        forager = Species(solo_card=SoloSpecies(), round_created=1)
+        forager.population = 2
+        territorial_card = TraitCard(TERRITORIAL)
+        territorial_card.stored_food[BAMBOO] = 2
+        forager.add_trait_card(TraitCard(MONOPHAGOUS), max_traits=3)
+        forager.add_trait_card(territorial_card, max_traits=3)
+        player.species.append(forager)
+        state = GameState(modules=[BAMBOO_GROVE])
+        state.players = [player]
+        state.watering_hole_bamboo = 0
+        state.watering_hole_plant = 1
+
+        FeedingRules.take_feeding_turn(state, player, Random(1))
+
+        self.assertEqual(forager.plant_food, 1)
+        self.assertEqual(territorial_card.stored_food[BAMBOO], 2)
+
+    def test_monophagous_avid_forager_rechecks_watering_hole_before_territorial(self):
+        player = Player(name="Foraging player")
+        forager = Species(solo_card=SoloSpecies(), round_created=1)
+        forager.population = 2
+        territorial_card = TraitCard(TERRITORIAL)
+        territorial_card.stored_food[BAMBOO] = 2
+        territorial_card.stored_food[PLANT] = 2
+        forager.add_trait_card(TraitCard(MONOPHAGOUS), max_traits=3)
+        forager.add_trait_card(TraitCard(AVID_FORAGER), max_traits=3)
+        forager.add_trait_card(territorial_card, max_traits=3)
+        player.species.append(forager)
+        state = GameState(modules=[BAMBOO_GROVE])
+        state.players = [player]
+        state.watering_hole_bamboo = 1
+        state.watering_hole_plant = 1
+
+        FeedingRules.take_feeding_turn(state, player, Random(1))
+
+        self.assertEqual(forager.bamboo_food, 1)
+        self.assertEqual(forager.plant_food, 1)
+        self.assertEqual(state.watering_hole_bamboo, 0)
+        self.assertEqual(state.watering_hole_plant, 0)
+        self.assertEqual(territorial_card.stored_food[BAMBOO], 2)
+        self.assertEqual(territorial_card.stored_food[PLANT], 2)
+
+    def test_monophagous_avid_projection_rechecks_watering_hole_food_type(self):
+        player = Player(name="Foraging player")
+        forager = Species(solo_card=SoloSpecies(), round_created=1)
+        forager.population = 2
+        forager.add_trait_card(TraitCard(MONOPHAGOUS), max_traits=3)
+        forager.add_trait_card(TraitCard(AVID_FORAGER), max_traits=3)
+        forager.add_trait_card(TraitCard(TERRITORIAL), max_traits=3)
+        player.species.append(forager)
+        state = GameState(modules=[BAMBOO_GROVE])
+        state.players = [player]
+        state.watering_hole_bamboo = 1
+        state.watering_hole_plant = 1
+
+        projected_gain = FeedingRules._projected_food_gain_from_forage(
+            state,
+            player,
+            forager,
+            FeedingRules.get_available_food(state, player, BAMBOO),
+            BAMBOO,
+        )
+
+        self.assertEqual(projected_gain, 2)
+
+    def test_monophagous_territorial_uses_stored_plant_when_bamboo_is_unavailable(self):
+        player = Player(name="Foraging player")
+        forager = Species(solo_card=SoloSpecies(), round_created=1)
+        forager.population = 2
+        territorial_card = TraitCard(TERRITORIAL)
+        territorial_card.stored_food[PLANT] = 2
+        forager.add_trait_card(TraitCard(MONOPHAGOUS), max_traits=3)
+        forager.add_trait_card(territorial_card, max_traits=3)
+        player.species.append(forager)
+        state = GameState(modules=[BAMBOO_GROVE])
+        state.players = [player]
+
+        projected_gain = FeedingRules._projected_food_gain_from_forage(
+            state,
+            player,
+            forager,
+            FeedingRules.get_available_food(state, player),
+        )
+        FeedingRules.take_feeding_turn(state, player, Random(1))
+
+        self.assertEqual(projected_gain, 1)
+        self.assertEqual(forager.plant_food, 1)
+        self.assertEqual(territorial_card.stored_food[PLANT], 1)
+
+    def test_monophagous_territorial_prefers_stored_bamboo_to_stored_plant(self):
+        player = Player(name="Foraging player")
+        forager = Species(solo_card=SoloSpecies(), round_created=1)
+        forager.population = 2
+        territorial_card = TraitCard(TERRITORIAL)
+        territorial_card.stored_food[PLANT] = 2
+        territorial_card.stored_food[BAMBOO] = 2
+        forager.add_trait_card(TraitCard(MONOPHAGOUS), max_traits=3)
+        forager.add_trait_card(territorial_card, max_traits=3)
+        player.species.append(forager)
+        state = GameState(modules=[BAMBOO_GROVE])
+        state.players = [player]
+
+        FeedingRules.take_feeding_turn(state, player, Random(1))
+
+        self.assertEqual(forager.bamboo_food, 1)
+        self.assertEqual(territorial_card.stored_food[BAMBOO], 1)
+        self.assertEqual(territorial_card.stored_food[PLANT], 2)
+
+    def test_folivore_does_not_trigger_after_a_hunt(self):
+        hunter_player = Player(name="Hunter")
+        prey_player = Player(name="Prey")
+        hunter = Species(solo_card=SoloSpecies(), round_created=1)
+        hunter.population = 3
+        hunter.add_trait_card(HunterCard(), max_traits=3)
+        hunter.add_trait_card(TraitCard(FOLIVORE), max_traits=3)
+        prey = Species(solo_card=SoloSpecies(), round_created=1)
+        prey.population = 2
+        hunter_player.species.append(hunter)
+        prey_player.species.append(prey)
+        state = GameState(modules=[BAMBOO_GROVE])
+        state.players = [hunter_player, prey_player]
+
+        FeedingRules.take_feeding_turn(state, hunter_player, Random(1))
+
+        self.assertEqual(hunter.plant_food, 0)
+        self.assertEqual(hunter.meat_food, 1)
+
     def test_forager_priority_counts_food_from_all_active_player_species(self):
         player = Player(name="Foraging player")
         opportunistic_forager = Species(solo_card=SoloSpecies(), round_created=1)
@@ -268,6 +657,29 @@ class FeedingRulesTest(unittest.TestCase):
         self.assertEqual(forager.total_food, 0)
         self.assertEqual(tusked_species.total_food, 0)
         self.assertEqual(opportunistic_species.total_food, 0)
+
+    def test_forager_projection_includes_root_eating_for_each_avid_forage(self):
+        player = Player(name="Foraging player")
+        forager = Species(solo_card=SoloSpecies(), round_created=1)
+        forager.size = 2
+        forager.population = 10
+        for trait in (AVID_FORAGER, MONOPHAGOUS, ROOT_EATING):
+            forager.add_trait_card(TraitCard(trait), max_traits=3)
+        player.species.append(forager)
+        state = GameState(modules=[BAMBOO_GROVE])
+        state.players = [player]
+        state.watering_hole_plant = 20
+
+        projected_food = FeedingRules._projected_food_gain_from_forage(
+            state,
+            player,
+            forager,
+            FeedingRules.get_available_food(state, player),
+        )
+
+        self.assertEqual(projected_food, 6)
+        self.assertEqual(state.watering_hole_plant, 20)
+        self.assertEqual(forager.total_food, 0)
 
     def test_each_opportunistic_copy_triggers_independently(self):
         player = Player(name="Foraging player")
@@ -389,7 +801,7 @@ class FeedingRulesTest(unittest.TestCase):
                     forager.add_trait_card(TraitCard(CLAWED), max_traits=3)
 
                 self.assertEqual(
-                    FeedingRules.plant_food_taken_in_one_forage(forager, 10),
+                    FeedingRules.food_taken_in_one_forage(forager, 10),
                     expected_food,
                 )
 
@@ -401,12 +813,12 @@ class FeedingRulesTest(unittest.TestCase):
         forager.add_trait_card(TraitCard(CLAWED), max_traits=3)
 
         self.assertEqual(
-            FeedingRules.plant_food_taken_in_one_forage(forager, 10),
+            FeedingRules.food_taken_in_one_forage(forager, 10),
             2,
         )
         forager.plant_food = 0
         self.assertEqual(
-            FeedingRules.plant_food_taken_in_one_forage(forager, 3),
+            FeedingRules.food_taken_in_one_forage(forager, 3),
             3,
         )
 
@@ -522,6 +934,36 @@ class FeedingRulesTest(unittest.TestCase):
         self.assertEqual(forager.plant_food, 1)
         self.assertEqual(tusked_species.meat_food, 1)
 
+    def test_avid_forager_can_trigger_tusked_again_after_refilling(self):
+        player = Player(name="Foraging player")
+        forager = Species(solo_card=SoloSpecies(), round_created=1)
+        forager.size = 2
+        forager.population = 7
+        forager.add_trait_card(TraitCard(AVID_FORAGER), max_traits=3)
+        forager.add_trait_card(TraitCard(CLAWED), max_traits=3)
+        tusked_species = Species(solo_card=SoloSpecies(), round_created=1)
+        tusked_species.population = 3
+        tusked_species.add_trait_card(TraitCard(TUSKED), max_traits=3)
+        player.species.extend([forager, tusked_species])
+        player.hand = [SimpleNamespace(deck="nature", food_value=3)]
+        state = GameState()
+        state.players = [player]
+        state.watering_hole_plant = 4
+
+        projected_food = FeedingRules._projected_food_gain_from_forage(
+            state,
+            player,
+            forager,
+            FeedingRules.get_available_food(state, player),
+        )
+        FeedingRules.take_feeding_turn(state, player, Random(1))
+
+        self.assertEqual(projected_food, 9)
+        self.assertEqual(forager.plant_food, 7)
+        self.assertEqual(tusked_species.meat_food, 2)
+        self.assertEqual(state.watering_hole_plant, 0)
+        self.assertEqual(player.hand, [])
+
     def test_tusked_copies_and_social_trigger_for_all_players(self):
         first_player = Player(name="First")
         second_player = Player(name="Second")
@@ -553,7 +995,7 @@ class FeedingRulesTest(unittest.TestCase):
         forager.add_trait_card(TraitCard(CLAWED), max_traits=3)
         forager.add_trait_card(TraitCard(SOCIAL), max_traits=3)
 
-        estimated_food = FeedingRules.plant_food_taken_in_one_forage(forager, 5)
+        estimated_food = FeedingRules.food_taken_in_one_forage(forager, 5)
         actual_food = FeedingRules.eat(
             forager,
             "plant_food",
@@ -743,7 +1185,6 @@ class FeedingRulesTest(unittest.TestCase):
             )
 
         self.assertEqual(least_dangerous_preys, [(own_prey, 1)])
-
 
 if __name__ == "__main__":
     unittest.main()

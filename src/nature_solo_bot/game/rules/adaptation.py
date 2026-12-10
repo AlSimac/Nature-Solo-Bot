@@ -1,12 +1,14 @@
 from collections.abc import Iterator
 from random import Random
 
+from nature_solo_bot.const import BAMBOO_GROVE
+
 from ..model.player import Player
 from ..model.species import Species
 from ..model.state import GameState
 from ..model.symbol import Symbol, SymbolIncrease, SymbolName
 from ..model.trait_card import TraitCard
-from ..model.trait_cards import AVID_FORAGER
+from ..model.trait_cards import AVID_FORAGER, HUNTER
 from .preparation import PreparationRules
 
 
@@ -42,9 +44,7 @@ class AdaptationRules:
                 temporary_hand.append(player.hand.pop(0))
 
         while player.hand:
-            AdaptationRules.assign_card_to_correct_candidate(
-                state, player, temporary_hand, rng
-            )
+            AdaptationRules.assign_card_to_correct_candidate(state, player, temporary_hand, rng)
 
         AdaptationRules._refresh_player_hand(player, temporary_hand, rng)
 
@@ -84,15 +84,33 @@ class AdaptationRules:
                     max_traits=state.max_traits,
                 )
 
+                # If a species with Hunter is given a hidden hunter trait,
+                # remove the Hunter trait
+                if candidate.count_trait_instance(HUNTER) > 0 and picked_card.trait.hidden_hunter:
+                    candidate.remove_trait_card(
+                        next(
+                            (
+                                card
+                                for card in candidate.trait_cards
+                                if card.trait.effect_id == HUNTER.effect_id
+                            ),
+                            None,
+                        )
+                    )
+
             if not candidate_assigned:
                 continue
+
+            # BAMBOO_GROVE
+            if BAMBOO_GROVE in state.modules:
+                PreparationRules.discard_monophagous_if_hunter(candidate, state)
 
             if candidate_symbol.is_hunter and not candidate.is_hunter:
                 PreparationRules.add_hunter_card(
                     candidate,
                     player,
                     max_traits=state.max_traits,
-                    nature_discard=state.nature_discard,
+                    state=state,
                     rng=rng,
                     replace_random_trait=True,
                 )
@@ -113,12 +131,8 @@ class AdaptationRules:
         """Use the next leftover card to increase a matching hunter's size or population."""
         picked_card = player.hand.pop(0)
 
-        for candidate, _ in AdaptationRules._candidate_symbols_for(
-            player, picked_card.solo_symbol
-        ):
-            if AdaptationRules._apply_species_increase(
-                state, candidate, picked_card, increase
-            ):
+        for candidate, _ in AdaptationRules._candidate_symbols_for(player, picked_card.solo_symbol):
+            if AdaptationRules._apply_species_increase(state, candidate, picked_card, increase):
                 return
 
         temporary_hand.append(picked_card)
@@ -158,12 +172,7 @@ class AdaptationRules:
         if increase == SymbolIncrease.SIZE:
             species_max_size = min(
                 state.max_size,
-                2
-                if any(
-                    trait.effect_id == AVID_FORAGER.effect_id
-                    for trait in candidate.traits
-                )
-                else state.max_size,
+                (2 if candidate.count_trait_instance(AVID_FORAGER) > 0 else state.max_size),
             )
 
             if candidate.size >= species_max_size:
@@ -177,5 +186,5 @@ class AdaptationRules:
         else:
             return False
 
-        state.nature_discard.append(picked_card)
+        state.nature_discard.insert(0, picked_card)
         return True
