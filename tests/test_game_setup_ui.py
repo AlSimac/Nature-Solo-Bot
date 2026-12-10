@@ -155,6 +155,32 @@ class GameSetupUiTest(unittest.TestCase):
         self.assertEqual(module_with_minimodule.name, "Simulation_BAG_ELG_diff4_1")
         self.assertEqual(minimodule_only.name, "Simulation_NAT_ELG_diff3_1")
 
+    def test_run_folder_names_include_promos_when_any_deck_uses_them(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            output_folder = Path(temporary_directory)
+
+            nature_promo = _create_run_folder(
+                output_folder,
+                [],
+                Difficulty.MEDIUM,
+                nature_promo=True,
+            )
+            module_promo = _create_run_folder(
+                output_folder,
+                ["bamboo_grove"],
+                Difficulty.HARD,
+                promo_modules=["bamboo_grove"],
+            )
+            core_only = _create_run_folder(
+                output_folder,
+                [],
+                Difficulty.MEDIUM,
+            )
+
+        self.assertEqual(nature_promo.name, "Simulation_NAT_promos_diff3_1")
+        self.assertEqual(module_promo.name, "Simulation_BAG_promos_diff4_1")
+        self.assertEqual(core_only.name, "Simulation_NAT_diff3_1")
+
     def test_run_analysis_creates_each_selected_report(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             folder = Path(temporary_directory)

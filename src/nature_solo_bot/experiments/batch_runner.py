@@ -22,7 +22,7 @@ class BatchRunner:
 
     def __init__(
         self,
-        game_count: int = 1000,
+        game_count: int = 10000,
         *,
         start_seed: int = 1,
         difficulty: Difficulty = Difficulty.MEDIUM,
@@ -59,9 +59,7 @@ class BatchRunner:
         directory = Path(output_directory)
         directory.mkdir(parents=True, exist_ok=True)
         difficulty_id = _DIFFICULTY_IDS.get(self.difficulty)
-        difficulty_label = (
-            str(difficulty_id) if difficulty_id is not None else "custom"
-        )
+        difficulty_label = str(difficulty_id) if difficulty_id is not None else "custom"
         log_paths: list[Path] = []
         for game_number in range(1, self.game_count + 1):
             seed = self.start_seed + game_number - 1

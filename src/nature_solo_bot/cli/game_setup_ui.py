@@ -148,6 +148,8 @@ def _create_run_folder(
     modules: list[str],
     difficulty: Difficulty,
     minimodules: list[str] | None = None,
+    nature_promo: bool = False,
+    promo_modules: list[str] | None = None,
 ) -> Path:
     """Create the next available run folder for the selected settings."""
     output_folder.mkdir(parents=True, exist_ok=True)
@@ -156,7 +158,11 @@ def _create_run_folder(
         module_codes += "_" + "_".join(
             _module_trigram(minimodule) for minimodule in minimodules
         )
-    prefix = f"Simulation_{module_codes}_diff{_DIFFICULTY_NUMBERS[difficulty]}_"
+    promo_segment = "_promos_" if nature_promo or promo_modules else "_"
+    prefix = (
+        f"Simulation_{module_codes}{promo_segment}"
+        f"diff{_DIFFICULTY_NUMBERS[difficulty]}_"
+    )
 
     next_number = 1
     for directory in output_folder.iterdir():
@@ -540,6 +546,8 @@ class GameSetupWindow:
                 modules,
                 _DIFFICULTIES[difficulty_name],
                 minimodules,
+                nature_promo=self.nature_promo.get(),
+                promo_modules=promo_modules,
             )
             run_directory = run_folder / "simulations"
             run_directory.mkdir()
