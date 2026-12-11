@@ -6,12 +6,13 @@ from typing import TypeVar
 from nature_solo_bot.const import (
     BAMBOO,
     BAMBOO_GROVE,
+    ELEPHANT_GRAVEYARD,
     FOOD_DISCARD_PRIORITIES,
+    SPRING,
 )
 from nature_solo_bot.game.model.card import Card
 from nature_solo_bot.game.model.species import Species
 from nature_solo_bot.game.model.trait_cards import MONOPHAGOUS
-from ..game.model.minimodules import Minimodules
 
 from ..game.model.player import Player
 from ..game.model.state import GameState
@@ -60,6 +61,10 @@ class ActionApplier:
         else:
             state.watering_hole_plant += discarded_card.food_value
 
+        # SPRING
+        if SPRING in state.minimodules:
+            state.watering_hole_egg[player] = state.watering_hole_egg.get(player, 0) + 1
+
     def kill_populations(state: GameState, loss: int, species: Species, player: Player):
         """Kill populations of a species"""
         for _ in range(min(loss, species.population)):
@@ -85,7 +90,7 @@ class ActionApplier:
         player.lost_population += 1
 
         # ELEPHANT_GRAVEYARD
-        if Minimodules.ELEPHANT_GRAVEYARD in state.minimodules:
+        if ELEPHANT_GRAVEYARD in state.minimodules:
             state.elephant_graveyard_meat += 1
 
         # Killing the last species triggers extinction

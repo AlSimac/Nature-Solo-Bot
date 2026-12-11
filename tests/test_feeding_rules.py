@@ -31,6 +31,15 @@ from src.nature_solo_bot.game.rules.feeding import FeedingRules
 
 
 class FeedingRulesTest(unittest.TestCase):
+    def test_game_state_get_opponent_returns_the_other_player_object(self):
+        player = Player(name="Rani", player_id=1)
+        opponent = Player(name="Radwin", player_id=2)
+        state = GameState()
+        state.players = [player, opponent]
+
+        self.assertIs(state.get_opponent(player), opponent)
+        self.assertIs(state.get_opponent(opponent), player)
+
     def test_game_state_has_bamboo_food_key_without_bamboo_grove(self):
         state = GameState()
 

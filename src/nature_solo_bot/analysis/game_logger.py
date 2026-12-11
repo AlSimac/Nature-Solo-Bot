@@ -4,7 +4,7 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from unittest.mock import patch
 
-from ..const import BAMBOO, BAMBOO_GROVE, MEAT, NATURE, PLANT
+from ..const import BAMBOO, BAMBOO_GROVE, ELEPHANT_GRAVEYARD, MEAT, NATURE, PLANT
 from ..engine.action_applier import ActionApplier
 from ..engine.game_engine import GameEngine
 from ..game.model.minimodules import Minimodules
@@ -88,13 +88,12 @@ class GameLogger:
     def watering_hole_description(self) -> str:
         # BAMBOO_GROVE
         return (
-            f"{self.state.watering_hole_plant} plant, "
-            f"{self.state.watering_hole_bamboo} bamboo"
+            f"{self.state.watering_hole_plant} plant, " f"{self.state.watering_hole_bamboo} bamboo"
         )
 
     # ELEPHANT_GRAVEYARD
     def _write_elephant_graveyard(self, timing: str | None = None) -> None:
-        if Minimodules.ELEPHANT_GRAVEYARD not in self.state.minimodules:
+        if ELEPHANT_GRAVEYARD not in self.state.minimodules:
             return
         label = "Elephant Graveyard"
         if timing is not None:
@@ -242,9 +241,7 @@ class GameLogger:
         self._original_forage(state, species, food_type)
         amount = species.eaten_food[food_type] - before_food
         food_name = {PLANT: "plant", MEAT: "meat", BAMBOO: "bamboo"}[food_type]
-        self._record_feeding_action(
-            f"{self.species_id(species)} ate {amount} {food_name} food"
-        )
+        self._record_feeding_action(f"{self.species_id(species)} ate {amount} {food_name} food")
 
     def _trace_hunt(self, state: GameState, player: Player, species: Species) -> bool:
         assert self._original_hunt is not None
@@ -327,8 +324,7 @@ class GameLogger:
             amount = species.meat_food - previous_food
             if amount > 0:
                 self._record_feeding_action(
-                    f"{self.species_id(species)} ate {amount} meat food "
-                    "(Elephant Graveyard)"
+                    f"{self.species_id(species)} ate {amount} meat food " "(Elephant Graveyard)"
                 )
         return successful
 
@@ -396,9 +392,7 @@ class GameLogger:
             )
             for species in player.species:
                 bamboo_food = before_food[species][BAMBOO]
-                trait_ids = {
-                    card.trait.effect_id for card in before_species[species][1]
-                }
+                trait_ids = {card.trait.effect_id for card in before_species[species][1]}
                 # BAMBOO_GROVE
                 long_digestion_cards = [
                     card
@@ -408,10 +402,7 @@ class GameLogger:
                 if bamboo_food:
                     if MONOPHAGOUS.effect_id in trait_ids:
                         bamboo_outcome = "scored"
-                    elif (
-                        long_digestion_cards
-                        and long_digestion_cards[0] in species.trait_cards
-                    ):
+                    elif long_digestion_cards and long_digestion_cards[0] in species.trait_cards:
                         bamboo_outcome = (
                             "scored"
                             if self.state.current_round == self.state.total_rounds
@@ -542,8 +533,7 @@ class GameLogger:
         )
         self.write(f"Modules: {', '.join(engine.modules) if engine.modules else 'none'}")
         self.write(
-            "Minimodules: "
-            + (", ".join(engine.minimodules) if engine.minimodules else "none")
+            "Minimodules: " + (", ".join(engine.minimodules) if engine.minimodules else "none")
         )
         self._write_elephant_graveyard()
         self.write(f"Players: {', '.join(player.name for player in self.state.players)}")
@@ -571,9 +561,7 @@ class GameLogger:
         nature_cards = [*self.state.nature_deck, *self.state.nature_discard]
         if self.state.food_card is not None:
             nature_cards.append(self.state.food_card)
-        avid_forager_count = sum(
-            card.trait is AVID_FORAGER for card in nature_cards
-        )
+        avid_forager_count = sum(card.trait is AVID_FORAGER for card in nature_cards)
         self.write(
             "Avid Forager cards in Nature deck "
             f"(including setup food card): {avid_forager_count}"

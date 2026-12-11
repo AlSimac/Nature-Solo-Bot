@@ -3,8 +3,16 @@ from copy import copy
 from dataclasses import dataclass
 from random import Random
 
-from nature_solo_bot.const import BAMBOO, BAMBOO_GROVE, MEAT, NATURE, PLANT
-from nature_solo_bot.game.model.minimodules import Minimodules
+from nature_solo_bot.const import (
+    BAMBOO,
+    BAMBOO_GROVE,
+    EGG,
+    ELEPHANT_GRAVEYARD,
+    MEAT,
+    NATURE,
+    PLANT,
+    SPRING,
+)
 
 from ...engine.action_applier import ActionApplier
 from ..model.player import Player
@@ -128,7 +136,7 @@ class FeedingRules:
             # Feed the remaining hungry Scavenging species.
             if (
                 not successful_feeding
-                and Minimodules.ELEPHANT_GRAVEYARD in state.minimodules
+                and ELEPHANT_GRAVEYARD in state.minimodules
                 and state.elephant_graveyard_meat > 0
             ):
                 successful_feeding = FeedingRules.eat_from_elephant_graveyard(state, active_player)
@@ -226,6 +234,18 @@ class FeedingRules:
         state: GameState, active_player: Player, species: Species
     ) -> tuple[int, str]:
         """Choose the forage source using projected food gain and Bamboo Grove priorities."""
+        # SPRING
+        opponent = state.get_opponent(active_player)
+        if (
+            SPRING in state.minimodules
+            and species.count_trait_instance(OPPORTUNISTIC) > 0
+            and opponent is not None
+            and state.watering_hole_egg.get(opponent, 0) > 0
+        ):
+            egg_available = FeedingRules.get_available_food(state, active_player, EGG)
+            available_food = egg_available, EGG
+            return available_food
+
         plant_available = FeedingRules.get_available_food(state, active_player, PLANT)
         available_food = plant_available, PLANT
 
@@ -758,7 +778,7 @@ class FeedingRules:
         FeedingRules._trigger_trait_feeding(
             (species for player in event.state.players for species in player.species),
             SCAVENGING.effect_id,
-            2 if not Minimodules.ELEPHANT_GRAVEYARD in event.state.minimodules else 1,
+            2 if not ELEPHANT_GRAVEYARD in event.state.minimodules else 1,
             MEAT,
         )
 
