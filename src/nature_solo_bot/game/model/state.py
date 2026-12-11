@@ -106,7 +106,10 @@ class GameState:
 
     @property
     def total_watering_hole_food(self) -> int:
-        return sum(self.watering_hole_food.values())
+        non_egg_food = sum(
+            amount for food_type, amount in self.watering_hole_food.items() if food_type != EGG
+        )
+        return non_egg_food + sum(self.watering_hole_egg.values())
 
     @property
     def watering_hole_plant(self) -> int:

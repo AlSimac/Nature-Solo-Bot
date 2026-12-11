@@ -73,6 +73,15 @@ class FeedingRules:
 
         successful_feeding = False
 
+        # SPRING
+        if (
+            SPRING in state.minimodules
+            and state.watering_hole_egg[state.get_opponent(active_player)] > 0
+        ):
+            for species in ordered_species:
+                if species.count_trait_instance(OPPORTUNISTIC) > 0:
+                    FeedingRules.forage_for_eggs(state, species, EGG)
+
         # main loop over the species that can feed
         for species in ordered_species:
             # foragers feed first
@@ -234,18 +243,6 @@ class FeedingRules:
         state: GameState, active_player: Player, species: Species
     ) -> tuple[int, str]:
         """Choose the forage source using projected food gain and Bamboo Grove priorities."""
-        # SPRING
-        opponent = state.get_opponent(active_player)
-        if (
-            SPRING in state.minimodules
-            and species.count_trait_instance(OPPORTUNISTIC) > 0
-            and opponent is not None
-            and state.watering_hole_egg.get(opponent, 0) > 0
-        ):
-            egg_available = FeedingRules.get_available_food(state, active_player, EGG)
-            available_food = egg_available, EGG
-            return available_food
-
         plant_available = FeedingRules.get_available_food(state, active_player, PLANT)
         available_food = plant_available, PLANT
 
@@ -458,11 +455,12 @@ class FeedingRules:
                 break
 
             # Tusked triggers only when a forage empties the entire watering hole.
-            if (
-                not territorial_fed
-                and food_eaten > 0
-                and sum(simulated_watering_hole_food.values()) == 0
-            ):
+            simulated_total_food = sum(
+                amount
+                for food_type, amount in simulated_watering_hole_food.items()
+                if food_type != EGG
+            ) + sum(simulated_watering_hole_food[EGG].values())
+            if not territorial_fed and food_eaten > 0 and simulated_total_food == 0:
                 FeedingRules._trigger_trait_feeding(
                     simulated_species.values(),
                     TUSKED.effect_id,
@@ -529,6 +527,19 @@ class FeedingRules:
             available_from_source=state.watering_hole_food[food_type],
         )
         FeedingRules.remove_watering_hole_food(state, food_eaten, food_type)
+
+    # SPRING
+    def forage_for_eggs(state: GameState, forager: Species, active_player: Player):
+        """Forage feeding action for eggs"""
+        food_eaten = FeedingRules.eat(
+            forager,
+            EGG,
+            1,
+            available_from_source=state.watering_hole_egg[state.get_opponent(active_player)],
+        )
+        FeedingRules.remove_watering_hole_food(
+            state, food_eaten, EGG[state.get_opponent(active_player)], active_player
+        )
 
     # BAMBOO_GROVE
     @staticmethod
@@ -645,10 +656,17 @@ class FeedingRules:
     def remove_watering_hole_food(
         state: GameState,
         amount: int,
-        food_type: str,
+        food_type: str | dict[Player, int] = PLANT,
+        active_player: Player | None = None,
     ) -> None:
         """Remove food from the watering hole."""
-        food_to_remove = min(max(0, amount), state.watering_hole_food[food_type])
+        # SPRING
+        if SPRING in state.minimodules and food_type == EGG:
+            food_to_remove = min(
+                max(0, amount), food_type.get(state.get_opponent(active_player), 0)
+            )
+        else:
+            food_to_remove = min(max(0, amount), state.watering_hole_food[food_type])
 
         if food_to_remove == 0:
             return

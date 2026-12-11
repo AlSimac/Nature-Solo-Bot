@@ -45,6 +45,16 @@ class FeedingRulesTest(unittest.TestCase):
 
         self.assertEqual(state.watering_hole_food[BAMBOO], 0)
 
+    def test_total_watering_hole_food_counts_both_players_eggs(self):
+        state = GameState(modules=[BAMBOO_GROVE])
+        first_player, second_player = Player.init_two_players()
+        state.players = [first_player, second_player]
+        state.watering_hole_egg = {first_player: 2, second_player: 3}
+        state.watering_hole_plant = 4
+        state.watering_hole_bamboo = 1
+
+        self.assertEqual(state.total_watering_hole_food, 10)
+
     # ELEPHANT_GRAVEYARD
     def test_elephant_graveyard_string_name_triggers_population_loss_food(self):
         state = GameState(minimodules=["Elephant Graveyard"])
