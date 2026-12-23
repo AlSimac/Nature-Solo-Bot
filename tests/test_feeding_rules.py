@@ -3,7 +3,7 @@ from random import Random
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from src.nature_solo_bot.const import BAMBOO, PLANT
+from src.nature_solo_bot.const import BAMBOO, EGG, PLANT, SPRING
 from src.nature_solo_bot.engine.action_applier import ActionApplier
 from src.nature_solo_bot.game.model.hunter_card import HunterCard
 from src.nature_solo_bot.game.model.modules import BAMBOO_GROVE
@@ -31,6 +31,41 @@ from src.nature_solo_bot.game.rules.feeding import FeedingRules
 
 
 class FeedingRulesTest(unittest.TestCase):
+    def test_opportunistic_forager_eats_opponent_egg_before_other_food(self):
+        player, opponent = Player.init_two_players()
+        forager = Species(solo_card=SoloSpecies(), round_created=1)
+        forager.population = 3
+        forager.add_trait_card(TraitCard(OPPORTUNISTIC), max_traits=3)
+        player.species.append(forager)
+        state = GameState(minimodules=[SPRING])
+        state.players = [player, opponent]
+        state.watering_hole_egg = {player: 0, opponent: 1}
+        state.watering_hole_plant = 5
+
+        FeedingRules.take_feeding_turn(state, player, Random(1))
+
+        self.assertEqual(forager.egg_food, 1)
+        self.assertEqual(state.watering_hole_egg[opponent], 0)
+        self.assertEqual(state.watering_hole_plant, 5)
+
+    def test_social_opportunistic_forager_eats_opponent_then_own_eggs(self):
+        player, opponent = Player.init_two_players()
+        forager = Species(solo_card=SoloSpecies(), round_created=1)
+        forager.population = 10
+        forager.add_trait_card(TraitCard(OPPORTUNISTIC), max_traits=3)
+        forager.add_trait_card(TraitCard(SOCIAL), max_traits=3)
+        player.species.append(forager)
+        state = GameState(minimodules=[SPRING])
+        state.players = [player, opponent]
+        state.watering_hole_egg = {player: 2, opponent: 1}
+        state.watering_hole_plant = 5
+
+        FeedingRules.take_feeding_turn(state, player, Random(1))
+
+        self.assertEqual(forager.egg_food, 3)
+        self.assertEqual(state.watering_hole_egg, {player: 0, opponent: 0})
+        self.assertEqual(state.watering_hole_plant, 5)
+
     def test_game_state_get_opponent_returns_the_other_player_object(self):
         player = Player(name="Rani", player_id=1)
         opponent = Player(name="Radwin", player_id=2)

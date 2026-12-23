@@ -73,19 +73,26 @@ class FeedingRules:
 
         successful_feeding = False
 
-        # SPRING
-        if (
-            SPRING in state.minimodules
-            and state.watering_hole_egg[state.get_opponent(active_player)] > 0
-        ):
-            for species in ordered_species:
-                if species.count_trait_instance(OPPORTUNISTIC) > 0:
-                    FeedingRules.forage_for_eggs(state, species, EGG)
-
         # main loop over the species that can feed
         for species in ordered_species:
             # foragers feed first
             if not species.is_hunter:
+                # SPRING
+                if (
+                    SPRING in state.minimodules
+                    and species.count_trait_instance(OPPORTUNISTIC) > 0
+                    and FeedingRules.forage_for_eggs(state, species, active_player) > 0
+                ):
+                    FeedingRules._dispatch_after_forage(
+                        active_player.species,
+                        species,
+                        state.watering_hole_food[PLANT],
+                        state,
+                        state.watering_hole_food,
+                    )
+                    successful_feeding = True
+                    break
+
                 # foragers check each available food type in order of priority
                 _, food_type = FeedingRules.food_type_eating_priorities(
                     state, active_player, species
@@ -529,17 +536,32 @@ class FeedingRules:
         FeedingRules.remove_watering_hole_food(state, food_eaten, food_type)
 
     # SPRING
-    def forage_for_eggs(state: GameState, forager: Species, active_player: Player):
-        """Forage feeding action for eggs"""
+    def forage_for_eggs(state: GameState, forager: Species, active_player: Player) -> int:
+        """Forage for an opponent's eggs before other food, then use own eggs if necessary."""
+        opponent = state.get_opponent(active_player)
+        opponent_eggs = state.watering_hole_egg.get(opponent, 0)
+        own_eggs = state.watering_hole_egg.get(active_player, 0)
+
+        if opponent_eggs > 0:
+            available_eggs = opponent_eggs + own_eggs
+
+        elif FeedingRules.get_available_food(state, active_player, PLANT) == 0:
+            available_eggs = own_eggs
+
+        else:
+            return 0
+
+        if available_eggs <= 0:
+            return 0
+
         food_eaten = FeedingRules.eat(
             forager,
             EGG,
             1,
-            available_from_source=state.watering_hole_egg[state.get_opponent(active_player)],
+            available_from_source=available_eggs,
         )
-        FeedingRules.remove_watering_hole_food(
-            state, food_eaten, EGG[state.get_opponent(active_player)], active_player
-        )
+        FeedingRules.remove_watering_hole_food(state, food_eaten, EGG, active_player)
+        return food_eaten
 
     # BAMBOO_GROVE
     @staticmethod
@@ -656,22 +678,38 @@ class FeedingRules:
     def remove_watering_hole_food(
         state: GameState,
         amount: int,
-        food_type: str | dict[Player, int] = PLANT,
+        food_type: str = PLANT,
         active_player: Player | None = None,
     ) -> None:
         """Remove food from the watering hole."""
         # SPRING
         if SPRING in state.minimodules and food_type == EGG:
-            food_to_remove = min(
-                max(0, amount), food_type.get(state.get_opponent(active_player), 0)
-            )
+            remaining_to_remove = max(0, amount)
+            opponent = state.get_opponent(active_player) if active_player is not None else None
+            opponent_eggs = state.watering_hole_egg.get(opponent, 0)
+            opponent_food_to_remove = min(remaining_to_remove, opponent_eggs)
+            food_removed = opponent_food_to_remove
+
+            if opponent is not None:
+                state.watering_hole_egg[opponent] -= opponent_food_to_remove
+
+            remaining_to_remove -= opponent_food_to_remove
+
+            if active_player is not None:
+                own_eggs = state.watering_hole_egg.get(active_player, 0)
+                own_food_to_remove = min(remaining_to_remove, own_eggs)
+                state.watering_hole_egg[active_player] -= own_food_to_remove
+                food_removed += own_food_to_remove
+
+            if food_removed == 0:
+                return
         else:
             food_to_remove = min(max(0, amount), state.watering_hole_food[food_type])
-
-        if food_to_remove == 0:
-            return
-
-        state.watering_hole_food[food_type] -= food_to_remove
+            
+            if food_to_remove == 0:
+                return
+            
+            state.watering_hole_food[food_type] -= food_to_remove
 
         if state.total_watering_hole_food == 0:
             FeedingRules._trigger_trait_feeding(
@@ -845,6 +883,9 @@ class FeedingRules:
         # BAMBOO_GROVE
         elif food_type == BAMBOO:
             species.bamboo_food += amount
+
+        elif food_type == EGG:
+            species.egg_food += amount
 
         else:
             species.meat_food += amount
