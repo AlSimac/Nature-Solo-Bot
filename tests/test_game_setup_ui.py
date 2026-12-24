@@ -191,6 +191,7 @@ class GameSetupUiTest(unittest.TestCase):
                 "food_by_trait",
                 "trait_combinations",
                 "solo_species",
+                "trait_performance",
             )
 
             with patch(
@@ -214,10 +215,14 @@ class GameSetupUiTest(unittest.TestCase):
                     "trait_food_by_round.csv",
                     "trait_combinations.csv",
                     "solo_species_stats.csv",
+                    "trait_performance.csv",
                 ],
             )
             self.assertTrue(all(report.is_file() for report in reports))
-            self.assertEqual(progress, [(1, 4), (2, 4), (3, 4), (4, 4)])
+            self.assertEqual(
+                progress,
+                [(1, 5), (2, 5), (3, 5), (4, 5), (5, 5)],
+            )
 
 
 if __name__ == "__main__":

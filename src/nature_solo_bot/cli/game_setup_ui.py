@@ -22,6 +22,7 @@ _ANALYSIS_OPTIONS = (
     ("Food by trait", "food_by_trait"),
     ("Trait combinations", "trait_combinations"),
     ("Solo species", "solo_species"),
+    ("Trait performance", "trait_performance"),
     ("Winner, loser and tied player", "player_positions"),
 )
 

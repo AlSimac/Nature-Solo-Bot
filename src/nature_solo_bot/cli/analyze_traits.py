@@ -13,6 +13,7 @@ from ..analysis import (
     TraitAssignmentCounts,
     TraitAssignmentParser,
     TraitCombinationStats,
+    TraitPerformanceStats,
     TraitRoundFoodStats,
 )
 
@@ -20,6 +21,7 @@ AnalysisCounts: TypeAlias = (
     dict[str, TraitAssignmentCounts]
     | dict[str, dict[int, TraitRoundFoodStats]]
     | dict[tuple[str, ...], TraitCombinationStats]
+    | dict[tuple[str, tuple[str, ...]], TraitPerformanceStats]
     | dict[str, SoloSpeciesStats]
     | dict[str, PlayerOutcomeStats]
 )
@@ -29,6 +31,7 @@ _ANALYSES = {
     "food_by_trait": ("food_by_trait", "trait_food_by_round.csv"),
     "trait_combinations": ("trait_combinations", "trait_combinations.csv"),
     "solo_species": ("solo_species", "solo_species_stats.csv"),
+    "trait_performance": ("trait_performance", "trait_performance.csv"),
     "player_positions": ("player_positions", "player_position_stats.csv"),
 }
 
@@ -230,6 +233,54 @@ def _format_most_played_trait(stats: PlayerOutcomeStats) -> str:
     return "; ".join(
         f"{trait} ({count})" for trait, count in stats.most_played_traits
     )
+
+
+def _write_trait_performance_csv(
+    writer,
+    counts: dict[tuple[str, tuple[str, ...]], TraitPerformanceStats],
+) -> None:
+    writer.writerow(
+        (
+            "category",
+            "trait_or_combination",
+            "exposed_player_games_round_1",
+            "wins",
+            "losses",
+            "ties",
+            "win_rate_decisive_games",
+            "average_score_margin",
+            "species_rounds_present",
+            "extinctions",
+            "extinction_rate",
+            "total_food",
+            "total_starting_population",
+            "food_per_starting_population",
+        )
+    )
+    for (category, traits), stats in counts.items():
+        name = "No traits" if not traits else " + ".join(traits)
+        writer.writerow(
+            (
+                category,
+                name,
+                stats.exposed_player_games,
+                stats.wins,
+                stats.losses,
+                stats.ties,
+                "" if stats.win_rate is None else f"{stats.win_rate:.2%}",
+                (
+                    ""
+                    if stats.average_score_margin is None
+                    else f"{stats.average_score_margin:.2f}"
+                ),
+                stats.species_rounds_present,
+                stats.times_extinct,
+                f"{stats.extinction_rate:.2%}",
+                stats.total_food,
+                stats.total_population_at_start_of_feeding,
+                f"{stats.food_per_starting_population:.2f}",
+            )
+        )
 
 
 # ELEPHANT_GRAVEYARD
@@ -466,10 +517,39 @@ def _print_solo_species_counts(
         print(row)
 
 
+def _print_trait_performance_counts(
+    counts: dict[tuple[str, tuple[str, ...]], TraitPerformanceStats],
+) -> None:
+    print(
+        "Category | Trait or combination | Exposed player-games (round 1) | "
+        "Wins | Losses | Ties | Win rate | Average score margin | "
+        "Species-rounds | Extinctions | Extinction rate | "
+        "Food/starting population"
+    )
+    for (category, traits), stats in counts.items():
+        name = "No traits" if not traits else " + ".join(traits)
+        win_rate = "N/A" if stats.win_rate is None else f"{stats.win_rate:.2%}"
+        score_margin = (
+            "N/A"
+            if stats.average_score_margin is None
+            else f"{stats.average_score_margin:.2f}"
+        )
+        print(
+            f"{category} | {name} | {stats.exposed_player_games} | "
+            f"{stats.wins} | {stats.losses} | {stats.ties} | "
+            f"{win_rate} | {score_margin} | "
+            f"{stats.species_rounds_present} | {stats.times_extinct} | "
+            f"{stats.extinction_rate:.2%} | "
+            f"{stats.food_per_starting_population:.2f}"
+        )
+
+
 # ELEPHANT_GRAVEYARD
 def _parse_counts(options: argparse.Namespace) -> AnalysisCounts:
     trait_parser = TraitAssignmentParser()
-    if getattr(options, "player_position", False):
+    if getattr(options, "trait_performance", False):
+        counts = trait_parser.parse_trait_performance(options.log_directory)
+    elif getattr(options, "player_position", False):
         counts = trait_parser.parse_winner_loser(options.log_directory)
     elif options.solo_species:
         counts = trait_parser.parse_solo_species(options.log_directory)
@@ -510,6 +590,8 @@ def _save_counts(options: argparse.Namespace, counts: AnalysisCounts) -> None:
                 includes_elephant_graveyard=options.includes_elephant_graveyard,
                 includes_spring=options.includes_spring,
             )
+        elif getattr(options, "trait_performance", False):
+            _write_trait_performance_csv(writer, counts)
         elif options.trait_combinations:
             _write_combination_csv(
                 writer,
@@ -532,7 +614,9 @@ def _save_counts(options: argparse.Namespace, counts: AnalysisCounts) -> None:
 
 # ELEPHANT_GRAVEYARD
 def _display_counts(options: argparse.Namespace, counts: AnalysisCounts) -> None:
-    if getattr(options, "player_position", False):
+    if getattr(options, "trait_performance", False):
+        _print_trait_performance_counts(counts)
+    elif getattr(options, "player_position", False):
         _print_player_position_counts(
             counts,
             includes_bamboo_grove=options.includes_bamboo_grove,
@@ -588,6 +672,7 @@ def run_analysis(
             food_by_trait=flag == "food_by_trait",
             trait_combinations=flag == "trait_combinations",
             solo_species=flag == "solo_species",
+            trait_performance=flag == "trait_performance",
             player_position=flag == "player_positions",
             includes_elephant_graveyard=False,
             includes_bamboo_grove=False,
@@ -631,6 +716,14 @@ def main() -> int:
         "--solo-species",
         action="store_true",
         help="report round, extinction, food, and population stats by Solo species card",
+    )
+    analysis_group.add_argument(
+        "--trait-performance",
+        action="store_true",
+        help=(
+            "compare round-one trait exposure with game outcomes and aggregate "
+            "feeding efficiency and survival"
+        ),
     )
     analysis_group.add_argument(
         "--player-positions",

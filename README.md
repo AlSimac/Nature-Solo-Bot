@@ -150,3 +150,20 @@ given and lost, and species extinction rate. The most-played trait counts each
 copy present on each species at the end of adaptation once per round.
 Elephant Graveyard food and Bamboo scored rows are included when those modules
 appear in the logs. The desktop report selection also offers this comparison.
+
+To compare trait and exact-combination performance, run:
+
+```powershell
+.\.venv\Scripts\python.exe -m src.nature_solo_bot.cli.analyze_traits output\core\hardest --trait-performance --output output\core\hardest\trait_performance.csv
+```
+
+The report includes win rate, final score margin, extinction rate, and food
+scored per starting population for individual traits and exact combinations.
+Win/loss/tie and score-margin observations count each player-game once when a
+trait or combination appears on that player's post-adaptation board in round
+one. Feeding and survival metrics aggregate species-rounds across the whole
+game. The CSV reports both sample units separately; win-rate is calculated
+over decisive exposed player-games, excluding ties, and is blank when there
+are no decisive samples. These are associations, not controlled estimates of
+a trait's causal effect. The desktop Analysis tab also offers **Trait
+performance**.

@@ -540,6 +540,136 @@ class TraitAssignmentParserTest(unittest.TestCase):
         self.assertEqual(by_trait["Fast"][1].total_bamboo_food, 0)
         self.assertEqual(by_trait["Fast"][2].total_bamboo_food, 3)
 
+    def test_trait_performance_uses_round_one_exposure_and_all_feeding_rounds(self):
+        games = (
+            (
+                "first",
+                (
+                    "Players: Rani, Radwin",
+                    "Rounds: 1",
+                    "First player: Rani",
+                    "ROUND 1 - ADAPTATION",
+                    "Species at the end of adaptation:",
+                    "Rani hand: empty",
+                    "  S1 Fox (tree=PINK, size=1, population=3, "
+                    "traits=[Fast, Fast, Social])",
+                    "Radwin hand: empty",
+                    "  S2 Bear (tree=PINK, size=1, population=2, traits=[Clawed])",
+                    "ROUND 1 - FEEDING",
+                    "  Rani turn: S1 ate 2 plant food",
+                    "  Radwin turn: S2 ate 1 plant food",
+                    "Watering hole after feeding: 0 plant",
+                    "  Rani after feeding:",
+                    "    S1 Fox (tree=PINK, size=1, population=2, "
+                    "traits=[Fast, Fast, Social])",
+                    "  Radwin after feeding:",
+                    "    S2 Bear (tree=PINK, size=1, population=1, traits=[Clawed])",
+                    "ROUND 1 - SCORING",
+                    "    S1 scored food: 2 plant, 0 meat, 0 bamboo",
+                    "    S2 scored food: 1 plant, 0 meat, 0 bamboo",
+                    "Completed rounds: 1; final scores: Rani=10, Radwin=8",
+                    "Winner: Rani",
+                ),
+            ),
+            (
+                "second",
+                (
+                    "Players: Rani, Radwin",
+                    "Rounds: 1",
+                    "First player: Radwin",
+                    "ROUND 1 - ADAPTATION",
+                    "Species at the end of adaptation:",
+                    "Rani hand: empty",
+                    "  S1 Fox (tree=PINK, size=1, population=1, traits=[Fast])",
+                    "Radwin hand: empty",
+                    "  S2 Bear (tree=PINK, size=1, population=1, traits=[Clawed])",
+                    "ROUND 1 - FEEDING",
+                    "  Rani turn: S1 ate 0 plant food",
+                    "  Radwin turn: S2 ate 1 plant food",
+                    "Watering hole after feeding: 0 plant",
+                    "  Rani: S1 Fox ate 0 food (0 plant, 0 meat, 0 bamboo); "
+                    "population 1 to extinct",
+                    "  Radwin after feeding:",
+                    "    S2 Bear (tree=PINK, size=1, population=1, traits=[Clawed])",
+                    "ROUND 1 - SCORING",
+                    "    S1 scored food: 0 plant, 0 meat, 0 bamboo",
+                    "    S2 scored food: 1 plant, 0 meat, 0 bamboo",
+                    "Completed rounds: 1; final scores: Rani=3, Radwin=5",
+                    "Winner: Radwin",
+                ),
+            ),
+            (
+                "tied",
+                (
+                    "Players: Rani, Radwin",
+                    "Rounds: 1",
+                    "First player: Rani",
+                    "ROUND 1 - ADAPTATION",
+                    "Species at the end of adaptation:",
+                    "Rani hand: empty",
+                    "  S1 Fox (tree=PINK, size=1, population=1, traits=[Tusked])",
+                    "Radwin hand: empty",
+                    "  S2 Bear (tree=PINK, size=1, population=1, traits=[Clawed])",
+                    "ROUND 1 - FEEDING",
+                    "Watering hole after feeding: 0 plant",
+                    "  Rani after feeding:",
+                    "    S1 Fox (tree=PINK, size=1, population=1, traits=[Tusked])",
+                    "  Radwin after feeding:",
+                    "    S2 Bear (tree=PINK, size=1, population=1, traits=[Clawed])",
+                    "ROUND 1 - SCORING",
+                    "    S1 scored food: 0 plant, 0 meat, 0 bamboo",
+                    "    S2 scored food: 0 plant, 0 meat, 0 bamboo",
+                    "Completed rounds: 1; final scores: Rani=4, Radwin=4",
+                    "Winner: None",
+                ),
+            ),
+        )
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            logs = root / "logs"
+            logs.mkdir()
+            for name, log_lines in games:
+                (logs / f"gamelog_{name}.log").write_text(
+                    "\n".join(log_lines),
+                    encoding="utf-8",
+                )
+
+            stats = TraitAssignmentParser().parse_trait_performance(logs)
+            report_path = run_analysis(
+                logs,
+                root / "reports",
+                ("trait_performance",),
+            )[0]
+            with report_path.open(encoding="utf-8", newline="") as report_file:
+                report_rows = list(csv.DictReader(report_file))
+
+        fast = stats[("trait", ("Fast",))]
+        self.assertEqual((fast.exposed_player_games, fast.wins, fast.losses), (2, 1, 1))
+        self.assertEqual(fast.win_rate, 0.5)
+        self.assertEqual(fast.average_score_margin, 0)
+        self.assertEqual((fast.species_rounds_present, fast.times_extinct), (2, 1))
+        self.assertEqual(fast.extinction_rate, 0.5)
+        self.assertEqual(fast.food_per_starting_population, 0.5)
+        combo = stats[("combination", ("Fast", "Fast", "Social"))]
+        self.assertEqual((combo.exposed_player_games, combo.wins), (1, 1))
+        tied_trait = stats[("trait", ("Tusked",))]
+        self.assertEqual((tied_trait.exposed_player_games, tied_trait.ties), (1, 1))
+        self.assertIsNone(tied_trait.win_rate)
+        self.assertEqual(len(report_rows), len(stats))
+        fast_row = next(
+            row
+            for row in report_rows
+            if row["category"] == "trait" and row["trait_or_combination"] == "Fast"
+        )
+        self.assertEqual(fast_row["win_rate_decisive_games"], "50.00%")
+        self.assertEqual(fast_row["food_per_starting_population"], "0.50")
+        tied_row = next(
+            row
+            for row in report_rows
+            if row["category"] == "trait" and row["trait_or_combination"] == "Tusked"
+        )
+        self.assertEqual(tied_row["win_rate_decisive_games"], "")
+
     def test_excludes_monophagous_food_types_without_exact_scored_food_line(self):
         log_lines = (
             "Players: Rani, Radwin",

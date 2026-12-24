@@ -45,6 +45,7 @@ _SCORED_FOOD_PATTERN = re.compile(
     r"(?P<plant>\d+) plant, (?P<meat>\d+) meat, (?P<bamboo>\d+) bamboo"
     r"(?:, (?P<egg>\d+) egg)?$"
 )
+_FINAL_SCORES_PATTERN = re.compile(r"^Completed rounds: \d+; final scores: (?P<scores>.+)$")
 
 
 @dataclass(slots=True)
@@ -117,6 +118,50 @@ class TraitCombinationStats:
             return 0.0
 
         return self.times_extinct / self.species_rounds_present
+
+
+@dataclass(slots=True)
+class TraitPerformanceStats:
+    """Outcome and feeding metrics for one trait or exact trait combination."""
+
+    exposed_player_games: int = 0
+    wins: int = 0
+    losses: int = 0
+    ties: int = 0
+    total_score_margin: int = 0
+    species_rounds_present: int = 0
+    times_extinct: int = 0
+    total_food: int = 0
+    total_population_at_start_of_feeding: int = 0
+
+    @property
+    def win_rate(self) -> float | None:
+        """Win fraction among decisive exposed player-games."""
+        decisive_games = self.wins + self.losses
+        if decisive_games == 0:
+            return None
+        return self.wins / decisive_games
+
+    @property
+    def average_score_margin(self) -> float | None:
+        """Average final score difference across exposed player-games."""
+        if self.exposed_player_games == 0:
+            return None
+        return self.total_score_margin / self.exposed_player_games
+
+    @property
+    def extinction_rate(self) -> float:
+        """Extinctions divided by species-rounds present."""
+        if self.species_rounds_present == 0:
+            return 0.0
+        return self.times_extinct / self.species_rounds_present
+
+    @property
+    def food_per_starting_population(self) -> float:
+        """Food scored per unit of population at feeding start."""
+        if self.total_population_at_start_of_feeding == 0:
+            return 0.0
+        return self.total_food / self.total_population_at_start_of_feeding
 
 
 @dataclass(slots=True)
@@ -349,6 +394,34 @@ class TraitAssignmentParser:
             self._parse_solo_species_log(log_path, totals)
         return dict(sorted(totals.items()))
 
+    def parse_trait_performance(
+        self,
+        folder: str | Path,
+    ) -> dict[tuple[str, tuple[str, ...]], TraitPerformanceStats]:
+        """Aggregate player outcomes and feeding metrics by trait and combination.
+
+        Player-game outcomes use traits on the round-one post-adaptation board;
+        feeding metrics use every species-round where the trait or combination
+        was present.
+        """
+        directory = Path(folder)
+        if not directory.is_dir():
+            raise ValueError(f"Log folder does not exist or is not a directory: {directory}")
+
+        log_paths = sorted(directory.rglob("gamelog_*.log"))
+        if not log_paths:
+            raise ValueError(f"No game log files found under: {directory}")
+
+        self.includes_elephant_graveyard = False
+        self.includes_bamboo_grove = False
+        self.includes_spring = False
+        totals: defaultdict[
+            tuple[str, tuple[str, ...]], TraitPerformanceStats
+        ] = defaultdict(TraitPerformanceStats)
+        for log_path in log_paths:
+            self._parse_trait_performance_log(log_path, totals)
+        return dict(sorted(totals.items()))
+
     def parse_winner_loser(
         self,
         folder: str | Path,
@@ -437,6 +510,129 @@ class TraitAssignmentParser:
             owner = species_owners[species_id]
             player_stats[owner].extinct_species += 1
         return winner, first_player, player_stats
+
+    def _parse_trait_performance_log(
+        self,
+        log_path: Path,
+        totals: defaultdict[tuple[str, tuple[str, ...]], TraitPerformanceStats],
+    ) -> None:
+        players, winner, _ = self._read_log(log_path)
+        if len(players) != 2 or len(set(players)) != 2 or not all(players):
+            raise ValueError(f"Expected two player names in {log_path}")
+        if winner != "None" and winner not in players:
+            raise ValueError(f"Winner is missing or does not match Players in {log_path}")
+
+        scores = self._read_final_scores(log_path, players)
+        sections = self._read_round_sections(log_path)
+        if not sections:
+            raise ValueError(f"No round data found in {log_path}")
+        self._record_round_one_trait_exposures(
+            log_path,
+            players,
+            winner,
+            scores,
+            sections,
+            totals,
+        )
+        self._record_trait_feeding_stats(log_path, sections, totals)
+
+    def _record_round_one_trait_exposures(
+        self,
+        log_path: Path,
+        players: list[str],
+        winner: str,
+        scores: dict[str, int],
+        sections: dict[int, dict[str, list[str]]],
+        totals: defaultdict[tuple[str, tuple[str, ...]], TraitPerformanceStats],
+    ) -> None:
+        first_round = sections.get(1)
+        if first_round is None or "ADAPTATION" not in first_round:
+            raise ValueError(f"Missing round-one adaptation data in {log_path}")
+
+        first_round_species = self._read_player_species_states(first_round["ADAPTATION"])
+        if not first_round_species:
+            raise ValueError(f"Missing round-one post-adaptation species board in {log_path}")
+
+        exposures: defaultdict[str, set[tuple[str, tuple[str, ...]]]] = defaultdict(set)
+        for player, traits, _ in first_round_species.values():
+            combination = tuple(sorted(traits))
+            exposures[player].add(("combination", combination))
+            exposures[player].update(("trait", (trait,)) for trait in set(traits))
+
+        for player in players:
+            opponent = next(name for name in players if name != player)
+            for category in exposures[player]:
+                stats = totals[category]
+                stats.exposed_player_games += 1
+                stats.total_score_margin += scores[player] - scores[opponent]
+                if winner == "None":
+                    stats.ties += 1
+                elif player == winner:
+                    stats.wins += 1
+                else:
+                    stats.losses += 1
+
+    def _record_trait_feeding_stats(
+        self,
+        log_path: Path,
+        sections: dict[int, dict[str, list[str]]],
+        totals: defaultdict[tuple[str, tuple[str, ...]], TraitPerformanceStats],
+    ) -> None:
+        for round_number, round_sections in sections.items():
+            if "ADAPTATION" not in round_sections or "FEEDING" not in round_sections:
+                raise ValueError(
+                    f"Incomplete adaptation or feeding data in {log_path} "
+                    f"for round {round_number}"
+                )
+            starting_species = self._read_player_species_states(
+                round_sections["ADAPTATION"]
+            )
+            if not starting_species:
+                raise ValueError(
+                    f"Missing post-adaptation species board in {log_path}, "
+                    f"round {round_number}"
+                )
+            surviving_species = self._read_species_states(round_sections["FEEDING"])
+            traits_by_species = {
+                species_id: set(traits)
+                for species_id, (_, traits, _) in starting_species.items()
+            }
+            food_by_species = self._read_food_totals(
+                round_sections["FEEDING"],
+                round_sections.get("SCORING"),
+                traits_by_species,
+            )
+            for species_id, (_, traits, starting_population) in starting_species.items():
+                surviving_population = surviving_species.get(species_id)
+                extinct = surviving_population is None
+                species_food = food_by_species[species_id]
+                categories = {("combination", tuple(sorted(traits)))}
+                categories.update(("trait", (trait,)) for trait in set(traits))
+                for category in categories:
+                    stats = totals[category]
+                    stats.species_rounds_present += 1
+                    stats.total_food += species_food.total
+                    stats.total_population_at_start_of_feeding += starting_population
+                    stats.times_extinct += int(extinct)
+
+    @staticmethod
+    def _read_final_scores(log_path: Path, players: list[str]) -> dict[str, int]:
+        scores: dict[str, int] | None = None
+        for line in log_path.read_text(encoding="utf-8").splitlines():
+            match = _FINAL_SCORES_PATTERN.match(line)
+            if match is None:
+                continue
+            scores = {}
+            for entry in match.group("scores").split(","):
+                player, separator, score = entry.strip().rpartition("=")
+                if not separator or not player.strip():
+                    raise ValueError(f"Invalid final score line in {log_path}: {line}")
+                scores[player.strip()] = int(score.strip())
+        if scores is None:
+            raise ValueError(f"Final scores are missing in {log_path}")
+        if set(scores) != set(players):
+            raise ValueError(f"Final scores do not match Players in {log_path}")
+        return scores
 
     # ELEPHANT_GRAVEYARD
     @staticmethod
