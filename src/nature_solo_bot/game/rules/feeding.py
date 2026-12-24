@@ -73,6 +73,15 @@ class FeedingRules:
 
         successful_feeding = False
 
+        # SPRING
+        # Discard an egg to add a population
+        if (
+            SPRING in state.minimodules
+            and state.watering_hole_egg.get(active_player) > 0
+            and not FeedingRules.hungry_opportunistic(state, active_player)
+        ):
+            FeedingRules.discard_egg(state, active_player)
+
         # main loop over the species that can feed
         for species in ordered_species:
             # foragers feed first
@@ -563,6 +572,40 @@ class FeedingRules:
         FeedingRules.remove_watering_hole_food(state, food_eaten, EGG, active_player)
         return food_eaten
 
+    # SPRING
+    def hungry_opportunistic(state: GameState, active_player: Player) -> bool:
+        """Check if the player has any hungry Opportunistic species."""
+        hungry_opportunistic = False
+
+        if any(
+            species.is_hungry and species.count_trait_instance(OPPORTUNISTIC) > 0
+            for species in active_player.species
+        ):
+            hungry_opportunistic = True
+
+        return hungry_opportunistic
+
+    # SPRING
+    def discard_egg(state: GameState, active_player: Player) -> None:
+        """Discard an egg to increase the population of the oldest Opportunistic species,
+        or the oldest species."""
+        increase_done = False
+
+        # Increase in priority for the oldest Opportunistic species
+        for species in active_player.species:
+            if species.count_trait_instance(OPPORTUNISTIC) > 0:
+                species.population += 1
+                increase_done = True
+                break
+
+        # Then to the oldest species
+        if not increase_done:
+            active_player.species[0].population += 1
+            increase_done = True
+
+        if increase_done:
+            state.watering_hole_egg[active_player] -= 1
+
     # BAMBOO_GROVE
     @staticmethod
     def _forage_from_territorial(
@@ -705,10 +748,10 @@ class FeedingRules:
                 return
         else:
             food_to_remove = min(max(0, amount), state.watering_hole_food[food_type])
-            
+
             if food_to_remove == 0:
                 return
-            
+
             state.watering_hole_food[food_type] -= food_to_remove
 
         if state.total_watering_hole_food == 0:
