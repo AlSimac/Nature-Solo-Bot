@@ -193,8 +193,6 @@ marked `subset_missing` and its metrics are left blank. This uses aggregated
 CSV statistics, so the comparisons are descriptive and do not control for
 Solo species, round, or other game conditions.
 
-The removed-trait averages file has one row per removed trait. It gives the
-unweighted arithmetic mean of each numeric column in the detailed report
-across that trait's comparison rows. Blank values are skipped independently
-for each column; comparison, available-subset, and missing-subset counts are
-included so the sample behind each average is visible.
+The removed-trait averages file has one row per removed trait, with comparison
+counts and the unweighted means of food-per-round, extinction-rate, and
+food-per-population differences. Blank comparison values are skipped.

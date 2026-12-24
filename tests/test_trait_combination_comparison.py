@@ -38,7 +38,9 @@ class TraitCombinationComparisonTest(unittest.TestCase):
             with output_csv.open(encoding="utf-8", newline="") as report_file:
                 report_rows = list(csv.DictReader(report_file))
             with averages_csv.open(encoding="utf-8", newline="") as report_file:
-                average_rows = list(csv.DictReader(report_file))
+                average_reader = csv.DictReader(report_file)
+                average_header = average_reader.fieldnames
+                average_rows = list(average_reader)
 
         full_combo_rows = {
             row["removed_trait"]: row
@@ -82,11 +84,22 @@ class TraitCombinationComparisonTest(unittest.TestCase):
         )
         self.assertEqual(missing_subset["comparison_status"], "subset_missing")
         self.assertEqual(missing_subset["subset_species_rounds"], "")
+        self.assertEqual(
+            average_header,
+            [
+                "removed_trait",
+                "comparison_count",
+                "available_comparison_count",
+                "missing_subset_count",
+                "mean_average_food_difference",
+                "mean_extinction_rate_difference",
+                "mean_food_per_starting_population_difference",
+            ],
+        )
         fast_average = next(row for row in average_rows if row["removed_trait"] == "Fast")
         self.assertEqual(fast_average["comparison_count"], "5")
         self.assertEqual(fast_average["available_comparison_count"], "3")
         self.assertEqual(fast_average["missing_subset_count"], "2")
-        self.assertEqual(fast_average["mean_combination_species_rounds"], "6.8000")
         self.assertEqual(fast_average["mean_average_food_difference"], "0.0000")
         self.assertEqual(
             fast_average["mean_extinction_rate_difference"],

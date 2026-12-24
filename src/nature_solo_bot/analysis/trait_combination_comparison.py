@@ -14,16 +14,8 @@ _REQUIRED_COLUMNS = {
     "total_population_at_start_of_feeding",
 }
 _SUMMARY_METRICS = (
-    "combination_species_rounds",
-    "subset_species_rounds",
-    "combination_average_food_per_species_round",
-    "subset_average_food_per_species_round",
     "average_food_difference",
-    "combination_extinction_rate",
-    "subset_extinction_rate",
     "extinction_rate_difference",
-    "combination_food_per_starting_population",
-    "subset_food_per_starting_population",
     "food_per_starting_population_difference",
 )
 _RATE_METRICS = {
