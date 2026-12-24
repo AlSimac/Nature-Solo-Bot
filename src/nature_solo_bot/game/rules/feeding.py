@@ -85,26 +85,33 @@ class FeedingRules:
 
         successful_feeding = False
 
+        # SPRING
+        # Eat an available egg before choosing another feeding action.
+        if SPRING in state.minimodules:
+            for species in ordered_species:
+                if species.is_hunter or species.count_trait_instance(OPPORTUNISTIC) == 0:
+                    continue
+
+                if FeedingRules.forage_for_eggs(state, species, active_player) <= 0:
+                    continue
+
+                FeedingRules._dispatch_after_forage(
+                    active_player.species,
+                    species,
+                    state.watering_hole_food[PLANT],
+                    state,
+                    state.watering_hole_food,
+                )
+                successful_feeding = True
+                break
+
+        if successful_feeding:
+            return
+
         # main loop over the species that can feed
         for species in ordered_species:
             # foragers feed first
             if not species.is_hunter:
-                # SPRING
-                if (
-                    SPRING in state.minimodules
-                    and species.count_trait_instance(OPPORTUNISTIC) > 0
-                    and FeedingRules.forage_for_eggs(state, species, active_player) > 0
-                ):
-                    FeedingRules._dispatch_after_forage(
-                        active_player.species,
-                        species,
-                        state.watering_hole_food[PLANT],
-                        state,
-                        state.watering_hole_food,
-                    )
-                    successful_feeding = True
-                    break
-
                 # foragers check each available food type in order of priority
                 _, food_type = FeedingRules.food_type_eating_priorities(
                     state, active_player, species

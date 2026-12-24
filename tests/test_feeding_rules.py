@@ -96,6 +96,28 @@ class FeedingRulesTest(unittest.TestCase):
         self.assertEqual(state.watering_hole_egg[opponent], 0)
         self.assertEqual(state.watering_hole_plant, 5)
 
+    def test_opponent_egg_preempts_higher_gain_non_opportunistic_forage(self):
+        player, opponent = Player.init_two_players()
+        high_gain_forager = Species(solo_card=SoloSpecies(), round_created=1)
+        high_gain_forager.population = 3
+        high_gain_forager.size = 3
+        opportunistic_forager = Species(solo_card=SoloSpecies(), round_created=2)
+        opportunistic_forager.population = 5
+        opportunistic_forager.add_trait_card(TraitCard(OPPORTUNISTIC), max_traits=3)
+        player.species.extend([high_gain_forager, opportunistic_forager])
+        state = GameState(minimodules=[SPRING])
+        state.players = [player, opponent]
+        state.watering_hole_egg = {player: 0, opponent: 1}
+        state.watering_hole_plant = 5
+
+        FeedingRules.take_feeding_turn(state, player, Random(1))
+
+        self.assertEqual(opportunistic_forager.egg_food, 1)
+        self.assertEqual(opportunistic_forager.meat_food, 2)
+        self.assertEqual(state.watering_hole_egg[opponent], 0)
+        self.assertEqual(high_gain_forager.plant_food, 0)
+        self.assertEqual(state.watering_hole_plant, 5)
+
     def test_social_opportunistic_forager_eats_opponent_then_own_eggs(self):
         player, opponent = Player.init_two_players()
         forager = Species(solo_card=SoloSpecies(), round_created=1)
