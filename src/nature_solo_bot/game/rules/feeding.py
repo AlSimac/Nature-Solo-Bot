@@ -64,23 +64,26 @@ class FeedingRules:
         rng: Random,
     ) -> None:
         """Feed or starve one species according to the solo feeding priority."""
-        ordered_species = FeedingRules.choose_species_to_feed(state, active_player)
-
         # skip the player if it passed already
-        if not ordered_species:
-            active_player.passing = True
+        if active_player.passing:
             return
-
-        successful_feeding = False
 
         # SPRING
         # Discard an egg to add a population
         if (
             SPRING in state.minimodules
-            and state.watering_hole_egg.get(active_player) > 0
+            and state.watering_hole_egg.get(active_player, 0) > 0
             and not FeedingRules.hungry_opportunistic(state, active_player)
         ):
             FeedingRules.discard_egg(state, active_player)
+
+        ordered_species = FeedingRules.choose_species_to_feed(state, active_player)
+
+        if not ordered_species:
+            active_player.passing = True
+            return
+
+        successful_feeding = False
 
         # main loop over the species that can feed
         for species in ordered_species:
@@ -589,22 +592,21 @@ class FeedingRules:
     def discard_egg(state: GameState, active_player: Player) -> None:
         """Discard an egg to increase the population of the oldest Opportunistic species,
         or the oldest species."""
-        increase_done = False
+        if not active_player.species:
+            return
 
-        # Increase in priority for the oldest Opportunistic species
-        for species in active_player.species:
-            if species.count_trait_instance(OPPORTUNISTIC) > 0:
-                species.population += 1
-                increase_done = True
-                break
+        if state.watering_hole_egg.get(active_player, 0) <= 0:
+            return
 
-        # Then to the oldest species
-        if not increase_done:
-            active_player.species[0].population += 1
-            increase_done = True
-
-        if increase_done:
-            state.watering_hole_egg[active_player] -= 1
+        opportunistic_species = [
+            species
+            for species in active_player.species
+            if species.count_trait_instance(OPPORTUNISTIC) > 0
+        ]
+        candidates = opportunistic_species or active_player.species
+        oldest_species = min(candidates, key=lambda species: species.round_created)
+        oldest_species.population += 1
+        state.watering_hole_egg[active_player] -= 1
 
     # BAMBOO_GROVE
     @staticmethod
@@ -630,7 +632,6 @@ class FeedingRules:
                 forager.forage_value,
                 available_from_source=available,
             )
-
             remaining = food_eaten
             for card in territorial_cards:
                 stored = card.stored_food[food_type]

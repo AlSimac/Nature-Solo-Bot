@@ -31,6 +31,54 @@ from src.nature_solo_bot.game.rules.feeding import FeedingRules
 
 
 class FeedingRulesTest(unittest.TestCase):
+    def test_take_feeding_turn_skips_player_that_already_passed(self):
+        player, opponent = Player.init_two_players()
+        species = Species(solo_card=SoloSpecies(), round_created=1)
+        species.population = 2
+        player.species.append(species)
+        player.passing = True
+        state = GameState(minimodules=[SPRING])
+        state.players = [player, opponent]
+        state.watering_hole_egg = {player: 1, opponent: 0}
+
+        FeedingRules.take_feeding_turn(state, player, Random(1))
+
+        self.assertEqual(species.population, 2)
+        self.assertEqual(state.watering_hole_egg[player], 1)
+
+    def test_discard_egg_then_orders_newly_hungry_species(self):
+        player, opponent = Player.init_two_players()
+        species = Species(solo_card=SoloSpecies(), round_created=1)
+        species.population = 1
+        species.plant_food = 1
+        player.species.append(species)
+        state = GameState(minimodules=[SPRING])
+        state.players = [player, opponent]
+        state.watering_hole_egg = {player: 1, opponent: 0}
+        state.watering_hole_plant = 5
+
+        FeedingRules.take_feeding_turn(state, player, Random(1))
+
+        self.assertEqual(species.population, 2)
+        self.assertEqual(species.plant_food, 2)
+        self.assertEqual(state.watering_hole_egg[player], 0)
+
+    def test_hungry_opportunistic_prevents_egg_discard(self):
+        player, opponent = Player.init_two_players()
+        species = Species(solo_card=SoloSpecies(), round_created=1)
+        species.population = 2
+        species.add_trait_card(TraitCard(OPPORTUNISTIC), max_traits=3)
+        player.species.append(species)
+        state = GameState(minimodules=[SPRING])
+        state.players = [player, opponent]
+        state.watering_hole_egg = {player: 1, opponent: 0}
+        state.watering_hole_plant = 5
+
+        FeedingRules.take_feeding_turn(state, player, Random(1))
+
+        self.assertEqual(species.population, 2)
+        self.assertEqual(state.watering_hole_egg[player], 1)
+
     def test_opportunistic_forager_eats_opponent_egg_before_other_food(self):
         player, opponent = Player.init_two_players()
         forager = Species(solo_card=SoloSpecies(), round_created=1)
