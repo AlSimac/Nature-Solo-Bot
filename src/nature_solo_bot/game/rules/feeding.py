@@ -503,7 +503,7 @@ class FeedingRules:
                 simulated_species.values(),
             )
 
-        # Compare the total additional food Rani's species would gain from this forage.
+        # Compare the total additional food the player's species would gain from this forage.
         return sum(
             simulated.total_food - original.total_food
             for original, simulated in zip(active_player.species, simulated_active_species)

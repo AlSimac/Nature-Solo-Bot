@@ -16,7 +16,7 @@ from src.nature_solo_bot.game.model.solo_species import SoloSpecies
 from src.nature_solo_bot.game.model.species import Species
 from src.nature_solo_bot.game.model.state import Difficulty, GameState
 from src.nature_solo_bot.game.model.trait_card import TraitCard
-from src.nature_solo_bot.game.model.trait_cards import SCAVENGING
+from src.nature_solo_bot.game.model.trait_cards import OPPORTUNISTIC, SCAVENGING
 from src.nature_solo_bot.game.rules.feeding import FeedingRules
 
 ELEPHANT_GRAVEYARD = Minimodules.ELEPHANT_GRAVEYARD
@@ -152,6 +152,53 @@ class BatchRunnerTest(unittest.TestCase):
         self.assertIn("Elephant Graveyard after adaptation:", log_text)
         self.assertIn("Elephant Graveyard before feeding:", log_text)
         self.assertIn("Elephant Graveyard after feeding:", log_text)
+
+    # SPRING
+    def test_spring_log_records_egg_supply_and_egg_food(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            log_path = Path(temporary_directory) / "gamelog_spring.log"
+            engine = GameEngine(
+                seed=1,
+                difficulty=Difficulty.EASY,
+                minimodules=[Minimodules.SPRING.value],
+            )
+            GameLogger().run_game(engine, log_path, game_number=1)
+            log_text = log_path.read_text(encoding="utf-8")
+
+        self.assertIn("Minimodules: Spring", log_text)
+        self.assertIn("Spring eggs at setup:", log_text)
+        self.assertIn("Spring eggs after adaptation:", log_text)
+        self.assertIn("Spring eggs:", log_text)
+        self.assertIn("food (plant/meat/bamboo/egg)=", log_text)
+        self.assertIn(", 0 egg", log_text)
+
+    # SPRING
+    def test_spring_logger_records_egg_foraging_and_population_growth(self):
+        state = GameState(minimodules=[Minimodules.SPRING.value])
+        player, opponent = Player.init_two_players()
+        state.players = [player, opponent]
+        state.watering_hole_egg = {player: 1, opponent: 1}
+        species = Species(SoloSpecies(), round_created=1)
+        species.add_trait_card(TraitCard(OPPORTUNISTIC), max_traits=3)
+        player.species.append(species)
+
+        logger = GameLogger()
+        logger._state = state
+        logger._feeding_actions = []
+        logger._original_discard_egg = FeedingRules.discard_egg
+        logger._trace_discard_egg(state, player)
+        logger._original_forage_for_eggs = FeedingRules.forage_for_eggs
+        logger._trace_forage_for_eggs(state, species, player)
+
+        self.assertEqual(species.population, 2)
+        self.assertEqual(species.egg_food, 1)
+        self.assertEqual(
+            logger._feeding_actions,
+            [
+                "S1 gained 1 population (discarded a Spring egg)",
+                "S1 ate 1 egg food (Spring)",
+            ],
+        )
 
     # ELEPHANT_GRAVEYARD
     def test_logger_records_feeding_from_elephant_graveyard(self):

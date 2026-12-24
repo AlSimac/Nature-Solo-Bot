@@ -4,7 +4,16 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from unittest.mock import patch
 
-from ..const import BAMBOO, BAMBOO_GROVE, ELEPHANT_GRAVEYARD, MEAT, NATURE, PLANT
+from ..const import (
+    BAMBOO,
+    BAMBOO_GROVE,
+    EGG,
+    ELEPHANT_GRAVEYARD,
+    MEAT,
+    NATURE,
+    PLANT,
+    SPRING,
+)
 from ..engine.action_applier import ActionApplier
 from ..engine.game_engine import GameEngine
 from ..game.model.player import Player
@@ -43,6 +52,8 @@ class GameLogger:
         self._original_hunt: Callable[..., bool] | None = None
         self._original_starve: Callable[..., None] | None = None
         self._original_eat_from_graveyard: Callable[..., bool] | None = None
+        self._original_forage_for_eggs: Callable[..., int] | None = None
+        self._original_discard_egg: Callable[..., None] | None = None
         self._original_trigger_trait_feeding: Callable[..., None] | None = None
         self._original_discard: Callable[..., None] | None = None
 
@@ -86,9 +97,25 @@ class GameLogger:
 
     def watering_hole_description(self) -> str:
         # BAMBOO_GROVE
-        return (
+        description = (
             f"{self.state.watering_hole_plant} plant, " f"{self.state.watering_hole_bamboo} bamboo"
         )
+        # SPRING
+        if SPRING in self.state.minimodules:
+            description += "; Spring eggs: " + self._spring_egg_counts()
+        return description
+
+    # SPRING
+    def _spring_egg_counts(self) -> str:
+        return ", ".join(
+            f"{player.name}={self.state.watering_hole_egg.get(player, 0)}"
+            for player in self.state.players
+        )
+
+    # SPRING
+    def _write_spring_eggs(self, timing: str) -> None:
+        if SPRING in self.state.minimodules:
+            self.write(f"Spring eggs {timing}: {self._spring_egg_counts()}")
 
     # ELEPHANT_GRAVEYARD
     def _write_elephant_graveyard(self, timing: str | None = None) -> None:
@@ -102,13 +129,18 @@ class GameLogger:
     def species_description(self, species: Species) -> str:
         traits = ", ".join(card.trait.name for card in species.trait_cards) or "none"
         # BAMBOO_GROVE
+        food_types = "plant/meat/bamboo"
+        food_amounts = f"{species.plant_food}/{species.meat_food}/{species.bamboo_food}"
+        # SPRING
+        if SPRING in self.state.minimodules:
+            food_types += "/egg"
+            food_amounts += f"/{species.egg_food}"
         return (
             f"{self.species_id(species)} {species.solo_species.name} "
             f"(tree={species.tree_color.name}, size={species.size}, "
             f"attack={species.attack_value}, defense={species.defense_value}, "
             f"population={species.population}, traits=[{traits}], "
-            f"food (plant/meat/bamboo)="
-            f"{species.plant_food}/{species.meat_food}/{species.bamboo_food})"
+            f"food ({food_types})={food_amounts})"
         )
 
     def player_board(self, player: Player) -> None:
@@ -217,6 +249,8 @@ class GameLogger:
         for player in self.state.players:
             self.player_board(player)
         self._write_elephant_graveyard("after adaptation")
+        # SPRING
+        self._write_spring_eggs("after adaptation")
 
     def _record_feeding_action(self, action: str) -> None:
         if self._feeding_actions is not None:
@@ -239,7 +273,8 @@ class GameLogger:
         before_food = species.eaten_food[food_type]
         self._original_forage(state, species, food_type)
         amount = species.eaten_food[food_type] - before_food
-        food_name = {PLANT: "plant", MEAT: "meat", BAMBOO: "bamboo"}[food_type]
+        # SPRING
+        food_name = {PLANT: "plant", MEAT: "meat", BAMBOO: "bamboo", EGG: "egg"}[food_type]
         self._record_feeding_action(f"{self.species_id(species)} ate {amount} {food_name} food")
 
     def _trace_hunt(self, state: GameState, player: Player, species: Species) -> bool:
@@ -263,6 +298,36 @@ class GameLogger:
                 f"{species.meat_food - before_meat} meat food (hunt; {prey_details})"
             )
         return hunted
+
+    # SPRING
+    def _trace_forage_for_eggs(
+        self,
+        state: GameState,
+        species: Species,
+        active_player: Player,
+    ) -> int:
+        assert self._original_forage_for_eggs is not None
+        before_food = species.egg_food
+        amount = self._original_forage_for_eggs(state, species, active_player)
+        eaten = species.egg_food - before_food
+        if eaten > 0:
+            self._record_feeding_action(
+                f"{self.species_id(species)} ate {eaten} egg food (Spring)"
+            )
+        return amount
+
+    # SPRING
+    def _trace_discard_egg(self, state: GameState, active_player: Player) -> None:
+        assert self._original_discard_egg is not None
+        before_populations = {species: species.population for species in active_player.species}
+        self._original_discard_egg(state, active_player)
+        for species, before_population in before_populations.items():
+            increase = species.population - before_population
+            if increase > 0:
+                self._record_feeding_action(
+                    f"{self.species_id(species)} gained {increase} population "
+                    "(discarded a Spring egg)"
+                )
 
     def _trace_trait_trigger(
         self,
@@ -427,6 +492,8 @@ class GameLogger:
                 scored_plant = before_food[species][PLANT]
                 scored_meat = before_food[species][MEAT]
                 scored_bamboo = before_food[species][BAMBOO]
+                # SPRING
+                scored_egg = before_food[species][EGG]
                 # BAMBOO_GROVE
                 if BAMBOO_GROVE in self.state.modules:
                     if MONOPHAGOUS.effect_id in trait_ids:
@@ -440,6 +507,8 @@ class GameLogger:
                     f"    {self.species_id(species)} scored food: "
                     f"{scored_plant} plant, {scored_meat} meat, "
                     f"{scored_bamboo} bamboo"
+                    # SPRING
+                    + (f", {scored_egg} egg" if SPRING in self.state.minimodules else "")
                 )
                 self._write_scoring_changes(species, before_species[species])
 
@@ -470,6 +539,9 @@ class GameLogger:
         self._original_hunt = FeedingRules.hunt
         self._original_starve = FeedingRules.starve
         self._original_eat_from_graveyard = FeedingRules.eat_from_elephant_graveyard
+        # SPRING
+        self._original_forage_for_eggs = FeedingRules.forage_for_eggs
+        self._original_discard_egg = FeedingRules.discard_egg
         self._original_trigger_trait_feeding = FeedingRules._trigger_trait_feeding
         self._original_discard = ActionApplier.discard_card_for_watering_hole
 
@@ -497,6 +569,17 @@ class GameLogger:
             patch.object(FeedingRules, "forage", side_effect=self._trace_forage),
             patch.object(FeedingRules, "hunt", side_effect=self._trace_hunt),
             patch.object(FeedingRules, "starve", side_effect=self._trace_starve),
+            # SPRING
+            patch.object(
+                FeedingRules,
+                "forage_for_eggs",
+                side_effect=self._trace_forage_for_eggs,
+            ),
+            patch.object(
+                FeedingRules,
+                "discard_egg",
+                side_effect=self._trace_discard_egg,
+            ),
             patch.object(
                 FeedingRules,
                 "eat_from_elephant_graveyard",
@@ -545,6 +628,8 @@ class GameLogger:
             f"bamboo: {self.state.watering_hole_bamboo}; "
             f"bamboo added per round: {getattr(self.state, 'bamboo_per_round', 0)}"
         )
+        # SPRING
+        self._write_spring_eggs("at setup")
         if self.state.food_card is not None:
             self.write(f"Setup food card: {self.card_name(self.state.food_card)}")
         self.write(
