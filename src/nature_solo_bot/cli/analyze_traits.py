@@ -53,6 +53,7 @@ def _write_food_csv(
     *,
     includes_bamboo_grove: bool = False,
     includes_elephant_graveyard: bool = False,
+    includes_spring: bool = False,
 ) -> None:
     header = [
         "trait",
@@ -64,6 +65,9 @@ def _write_food_csv(
     ]
     if includes_bamboo_grove:
         header.append("bamboo_food")
+    # SPRING
+    if includes_spring:
+        header.append("eggs_eaten")
     header.append("average_food")
     # ELEPHANT_GRAVEYARD
     if includes_elephant_graveyard:
@@ -81,6 +85,9 @@ def _write_food_csv(
             ]
             if includes_bamboo_grove:
                 row.append(stats.total_bamboo_food)
+            # SPRING
+            if includes_spring:
+                row.append(stats.eggs_eaten)
             row.append(f"{stats.average_food:.2f}")
             # ELEPHANT_GRAVEYARD
             if includes_elephant_graveyard:
@@ -95,6 +102,7 @@ def _write_combination_csv(
     *,
     includes_bamboo_grove: bool = False,
     includes_elephant_graveyard: bool = False,
+    includes_spring: bool = False,
 ) -> None:
     header = [
         "trait_combination",
@@ -107,6 +115,9 @@ def _write_combination_csv(
     ]
     if includes_bamboo_grove:
         header.append("bamboo_food")
+    # SPRING
+    if includes_spring:
+        header.append("eggs_eaten")
     header.extend(
         (
             "average_food_per_species_round",
@@ -132,6 +143,9 @@ def _write_combination_csv(
         ]
         if includes_bamboo_grove:
             row.append(stats.total_bamboo_food)
+        # SPRING
+        if includes_spring:
+            row.append(stats.eggs_eaten)
         row.extend(
             (
                 f"{stats.average_food_per_round:.2f}",
@@ -153,6 +167,7 @@ def _write_solo_species_csv(
     *,
     includes_bamboo_grove: bool = False,
     includes_elephant_graveyard: bool = False,
+    includes_spring: bool = False,
 ) -> None:
     header = [
         "solo_species",
@@ -165,6 +180,9 @@ def _write_solo_species_csv(
     ]
     if includes_bamboo_grove:
         header.append("bamboo_food")
+    # SPRING
+    if includes_spring:
+        header.append("eggs_eaten")
     header.extend(
         (
             "average_food_per_species_round",
@@ -189,6 +207,9 @@ def _write_solo_species_csv(
         ]
         if includes_bamboo_grove:
             row.append(stats.total_bamboo_food)
+        # SPRING
+        if includes_spring:
+            row.append(stats.eggs_eaten)
         row.extend(
             (
                 f"{stats.average_food_per_round:.2f}",
@@ -218,6 +239,7 @@ def _write_player_position_csv(
     *,
     includes_bamboo_grove: bool = False,
     includes_elephant_graveyard: bool = False,
+    includes_spring: bool = False,
 ) -> None:
     winner = counts["winning_player"]
     loser = counts["losing_player"]
@@ -280,6 +302,11 @@ def _write_player_position_csv(
         rows.append(
             ("Bamboo scored", winner.bamboo_food, loser.bamboo_food, tied.bamboo_food)
         )
+    # SPRING
+    if includes_spring:
+        rows.append(
+            ("Eggs eaten", winner.eggs_eaten, loser.eggs_eaten, tied.eggs_eaten)
+        )
     writer.writerow(("metric", "winning_player", "losing_player", "tied_player"))
     writer.writerows(rows)
 
@@ -290,6 +317,7 @@ def _print_player_position_counts(
     *,
     includes_bamboo_grove: bool = False,
     includes_elephant_graveyard: bool = False,
+    includes_spring: bool = False,
 ) -> None:
     output = io.StringIO()
     _write_player_position_csv(
@@ -297,6 +325,7 @@ def _print_player_position_counts(
         counts,
         includes_bamboo_grove=includes_bamboo_grove,
         includes_elephant_graveyard=includes_elephant_graveyard,
+        includes_spring=includes_spring,
     )
     for row in csv.reader(output.getvalue().splitlines()):
         print(" | ".join(row))
@@ -314,10 +343,14 @@ def _print_food_counts(
     *,
     includes_bamboo_grove: bool = False,
     includes_elephant_graveyard: bool = False,
+    includes_spring: bool = False,
 ) -> None:
     header = "Trait | Round | Species with trait | Total food | Plant food | Meat food"
     if includes_bamboo_grove:
         header += " | Bamboo food"
+    # SPRING
+    if includes_spring:
+        header += " | Eggs eaten"
     header += " | Average food"
     # ELEPHANT_GRAVEYARD
     if includes_elephant_graveyard:
@@ -332,6 +365,9 @@ def _print_food_counts(
             )
             if includes_bamboo_grove:
                 row += f" | {stats.total_bamboo_food}"
+            # SPRING
+            if includes_spring:
+                row += f" | {stats.eggs_eaten}"
             row += f" | {stats.average_food:.2f}"
             # ELEPHANT_GRAVEYARD
             if includes_elephant_graveyard:
@@ -345,6 +381,7 @@ def _print_combination_counts(
     *,
     includes_bamboo_grove: bool = False,
     includes_elephant_graveyard: bool = False,
+    includes_spring: bool = False,
 ) -> None:
     header = (
         "Trait combination | Species-rounds present | Extinctions | Total food | "
@@ -352,6 +389,9 @@ def _print_combination_counts(
     )
     if includes_bamboo_grove:
         header += " | Bamboo food"
+    # SPRING
+    if includes_spring:
+        header += " | Eggs eaten"
     header += " | Average food/species-round | Starting population | Population lost"
     # ELEPHANT_GRAVEYARD
     if includes_elephant_graveyard:
@@ -366,6 +406,9 @@ def _print_combination_counts(
         )
         if includes_bamboo_grove:
             row += f" | {stats.total_bamboo_food}"
+        # SPRING
+        if includes_spring:
+            row += f" | {stats.eggs_eaten}"
         row += (
             f" | {stats.average_food_per_round:.2f} | "
             f"{stats.total_population_at_start_of_feeding} | "
@@ -384,6 +427,7 @@ def _print_solo_species_counts(
     *,
     includes_bamboo_grove: bool = False,
     includes_elephant_graveyard: bool = False,
+    includes_spring: bool = False,
 ) -> None:
     header = (
         "Solo species | Species-rounds present | Extinctions | Total food | "
@@ -391,6 +435,9 @@ def _print_solo_species_counts(
     )
     if includes_bamboo_grove:
         header += " | Bamboo food"
+    # SPRING
+    if includes_spring:
+        header += " | Eggs eaten"
     header += " | Average food/species-round | Starting population | Population lost"
     # ELEPHANT_GRAVEYARD
     if includes_elephant_graveyard:
@@ -404,6 +451,9 @@ def _print_solo_species_counts(
         )
         if includes_bamboo_grove:
             row += f" | {stats.total_bamboo_food}"
+        # SPRING
+        if includes_spring:
+            row += f" | {stats.eggs_eaten}"
         row += (
             f" | {stats.average_food_per_round:.2f} | "
             f"{stats.total_population_at_start_of_feeding} | "
@@ -431,6 +481,8 @@ def _parse_counts(options: argparse.Namespace) -> AnalysisCounts:
         counts = trait_parser.parse_folder(options.log_directory)
     options.includes_elephant_graveyard = trait_parser.includes_elephant_graveyard
     options.includes_bamboo_grove = trait_parser.includes_bamboo_grove
+    # SPRING
+    options.includes_spring = trait_parser.includes_spring
     return counts
 
 
@@ -448,6 +500,7 @@ def _save_counts(options: argparse.Namespace, counts: AnalysisCounts) -> None:
                 counts,
                 includes_bamboo_grove=options.includes_bamboo_grove,
                 includes_elephant_graveyard=options.includes_elephant_graveyard,
+                includes_spring=options.includes_spring,
             )
         elif options.solo_species:
             _write_solo_species_csv(
@@ -455,6 +508,7 @@ def _save_counts(options: argparse.Namespace, counts: AnalysisCounts) -> None:
                 counts,
                 includes_bamboo_grove=options.includes_bamboo_grove,
                 includes_elephant_graveyard=options.includes_elephant_graveyard,
+                includes_spring=options.includes_spring,
             )
         elif options.trait_combinations:
             _write_combination_csv(
@@ -462,6 +516,7 @@ def _save_counts(options: argparse.Namespace, counts: AnalysisCounts) -> None:
                 counts,
                 includes_bamboo_grove=options.includes_bamboo_grove,
                 includes_elephant_graveyard=options.includes_elephant_graveyard,
+                includes_spring=options.includes_spring,
             )
         elif options.food_by_trait:
             _write_food_csv(
@@ -469,6 +524,7 @@ def _save_counts(options: argparse.Namespace, counts: AnalysisCounts) -> None:
                 counts,
                 includes_bamboo_grove=options.includes_bamboo_grove,
                 includes_elephant_graveyard=options.includes_elephant_graveyard,
+                includes_spring=options.includes_spring,
             )
         else:
             _write_assignment_csv(writer, counts)
@@ -481,24 +537,28 @@ def _display_counts(options: argparse.Namespace, counts: AnalysisCounts) -> None
             counts,
             includes_bamboo_grove=options.includes_bamboo_grove,
             includes_elephant_graveyard=options.includes_elephant_graveyard,
+            includes_spring=options.includes_spring,
         )
     elif options.solo_species:
         _print_solo_species_counts(
             counts,
             includes_bamboo_grove=options.includes_bamboo_grove,
             includes_elephant_graveyard=options.includes_elephant_graveyard,
+            includes_spring=options.includes_spring,
         )
     elif options.trait_combinations:
         _print_combination_counts(
             counts,
             includes_bamboo_grove=options.includes_bamboo_grove,
             includes_elephant_graveyard=options.includes_elephant_graveyard,
+            includes_spring=options.includes_spring,
         )
     elif options.food_by_trait:
         _print_food_counts(
             counts,
             includes_bamboo_grove=options.includes_bamboo_grove,
             includes_elephant_graveyard=options.includes_elephant_graveyard,
+            includes_spring=options.includes_spring,
         )
     else:
         _print_assignment_counts(counts)
@@ -531,6 +591,7 @@ def run_analysis(
             player_position=flag == "player_positions",
             includes_elephant_graveyard=False,
             includes_bamboo_grove=False,
+            includes_spring=False,
         )
         counts = _parse_counts(options)
         _save_counts(options, counts)

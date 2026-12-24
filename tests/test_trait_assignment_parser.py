@@ -10,6 +10,54 @@ from src.nature_solo_bot.cli.analyze_traits import run_analysis
 
 
 class TraitAssignmentParserTest(unittest.TestCase):
+    # SPRING
+    def test_player_position_report_includes_eggs_eaten_for_spring_games(self):
+        log_lines = (
+            "FULL GAME SETUP",
+            "Minimodules: Spring",
+            "Players: Rani, Radwin",
+            "Rounds: 1",
+            "First player: Rani",
+            "ROUND 1 - ADAPTATION",
+            "Species at the end of adaptation:",
+            "Rani hand: empty",
+            "  S1 Fox (tree=PINK, size=1, population=1, traits=[Fast])",
+            "Radwin hand: empty",
+            "  S2 Bear (tree=PINK, size=1, population=1, traits=[none])",
+            "ROUND 1 - FEEDING",
+            "  Rani turn: S1 ate 2 egg food (Spring)",
+            "Watering hole after feeding: 0 plant, 0 bamboo; Spring eggs: Rani=0, Radwin=0",
+            "  Rani after feeding:",
+            "    S1 Fox (tree=PINK, size=1, population=1, traits=[Fast])",
+            "  Radwin after feeding:",
+            "    S2 Bear (tree=PINK, size=1, population=1, traits=[none])",
+            "ROUND 1 - SCORING",
+            "    S1 scored food: 0 plant, 0 meat, 0 bamboo, 2 egg",
+            "    S2 scored food: 0 plant, 0 meat, 0 bamboo, 0 egg",
+            "Winner: Rani",
+        )
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            logs = root / "logs"
+            logs.mkdir()
+            (logs / "gamelog_1_spring.log").write_text(
+                "\n".join(log_lines),
+                encoding="utf-8",
+            )
+            parser = TraitAssignmentParser()
+            stats = parser.parse_winner_loser(logs)
+            report_path = run_analysis(
+                logs,
+                root / "reports",
+                ("player_positions",),
+            )[0]
+            with report_path.open(encoding="utf-8", newline="") as report_file:
+                report_rows = list(csv.reader(report_file))
+
+        self.assertTrue(parser.includes_spring)
+        self.assertEqual(stats["winning_player"].eggs_eaten, 2)
+        self.assertIn(["Eggs eaten", "2", "0", "0"], report_rows)
+
     # ELEPHANT_GRAVEYARD
     def test_player_position_report_aggregates_game_and_species_stats(self):
         log_lines = (
@@ -576,6 +624,42 @@ class TraitAssignmentParserTest(unittest.TestCase):
                 analyses,
             )
 
+            spring_lines = tuple(
+                line.replace(
+                    "Minimodules: Elephant Graveyard",
+                    "Minimodules: Spring",
+                )
+                .replace(
+                    "S1 ate 1 meat food (Elephant Graveyard)",
+                    "S1 gained 1 population (discarded a Spring egg); "
+                    "S1 ate 2 egg food (Spring)",
+                )
+                .replace(
+                    "food (plant/meat/bamboo)=0/0/0",
+                    "food (plant/meat/bamboo/egg)=0/0/0/2",
+                )
+                .replace(
+                    "food (plant/meat/bamboo)=0/1/0",
+                    "food (plant/meat/bamboo/egg)=0/0/0/2",
+                )
+                .replace(
+                    "0 plant, 1 meat, 0 bamboo",
+                    "0 plant, 0 meat, 0 bamboo, 2 egg",
+                )
+                for line in log_lines
+            )
+            spring_logs = root / "spring_logs"
+            spring_logs.mkdir()
+            (spring_logs / "gamelog_1_spring.log").write_text(
+                "\n".join(spring_lines),
+                encoding="utf-8",
+            )
+            spring_reports = run_analysis(
+                spring_logs,
+                root / "spring_reports",
+                analyses,
+            )
+
             eg_rows = []
             for report in eg_reports:
                 with report.open(encoding="utf-8", newline="") as report_file:
@@ -588,6 +672,10 @@ class TraitAssignmentParserTest(unittest.TestCase):
             for report in bamboo_reports:
                 with report.open(encoding="utf-8", newline="") as report_file:
                     bamboo_headers.append(next(csv.reader(report_file)))
+            spring_reports_rows = []
+            for report in spring_reports:
+                with report.open(encoding="utf-8", newline="") as report_file:
+                    spring_reports_rows.append(list(csv.reader(report_file)))
 
         for rows in eg_rows:
             self.assertEqual(rows[0][-1], "food_eaten_from_eg")
@@ -603,6 +691,11 @@ class TraitAssignmentParserTest(unittest.TestCase):
         self.assertTrue(
             all("bamboo_food" in header for header in bamboo_headers)
         )
+        for rows in spring_reports_rows:
+            egg_column = rows[0].index("eggs_eaten")
+            self.assertEqual(rows[1][egg_column], "2")
+        self.assertTrue(all("eggs_eaten" not in header for header in core_headers))
+        self.assertTrue(all("eggs_eaten" not in header for header in bamboo_headers))
 
 
 if __name__ == "__main__":

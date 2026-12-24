@@ -19,7 +19,7 @@ _SOLO_SPECIES_BOARD_PATTERN = re.compile(
 )
 _FOOD_EATEN_PATTERN = re.compile(
     r"\b(?P<species>S\d+) ate (?P<amount>\d+) "
-    r"(?P<food_type>plant|meat|bamboo) food\b"
+    r"(?P<food_type>plant|meat|bamboo|egg) food\b"
 )
 # ELEPHANT_GRAVEYARD
 _ELEPHANT_GRAVEYARD_EATEN_PATTERN = re.compile(
@@ -29,7 +29,7 @@ _ELEPHANT_GRAVEYARD_EATEN_PATTERN = re.compile(
 _FEEDING_SUMMARY_PATTERN = re.compile(
     r"^\s+[^:]+:\s+(?P<species>S\d+) (?P<solo_species>.+?) ate "
     r"(?P<amount>\d+) food \((?P<plant>\d+) plant, (?P<meat>\d+) meat"
-    r"(?:, (?P<bamboo>\d+) bamboo)?\); population "
+    r"(?:, (?P<bamboo>\d+) bamboo)?(?:, (?P<egg>\d+) egg)?\); population "
     r"\d+ to (?P<population>\d+|extinct)$"
 )
 _BAMBOO_SCORING_PATTERN = re.compile(
@@ -42,7 +42,8 @@ _STORED_BAMBOO_SCORING_PATTERN = re.compile(
 )
 _SCORED_FOOD_PATTERN = re.compile(
     r"^\s+(?P<species>S\d+) scored food:\s+"
-    r"(?P<plant>\d+) plant, (?P<meat>\d+) meat, (?P<bamboo>\d+) bamboo$"
+    r"(?P<plant>\d+) plant, (?P<meat>\d+) meat, (?P<bamboo>\d+) bamboo"
+    r"(?:, (?P<egg>\d+) egg)?$"
 )
 
 
@@ -64,6 +65,8 @@ class TraitRoundFoodStats:
     total_plant_food: int = 0
     total_meat_food: int = 0
     total_bamboo_food: int = 0
+    # SPRING
+    eggs_eaten: int = 0
     # ELEPHANT_GRAVEYARD
     total_elephant_graveyard_food: int = 0
 
@@ -85,6 +88,8 @@ class TraitCombinationStats:
     total_plant_food: int = 0
     total_meat_food: int = 0
     total_bamboo_food: int = 0
+    # SPRING
+    eggs_eaten: int = 0
     total_population_at_start_of_feeding: int = 0
     total_lost_population: int = 0
     # ELEPHANT_GRAVEYARD
@@ -124,6 +129,8 @@ class SoloSpeciesStats:
     total_plant_food: int = 0
     total_meat_food: int = 0
     total_bamboo_food: int = 0
+    # SPRING
+    eggs_eaten: int = 0
     total_population_at_start_of_feeding: int = 0
     total_lost_population: int = 0
     # ELEPHANT_GRAVEYARD
@@ -163,6 +170,8 @@ class PlayerOutcomeStats:
     plant_food: int = 0
     meat_food: int = 0
     bamboo_food: int = 0
+    # SPRING
+    eggs_eaten: int = 0
     # ELEPHANT_GRAVEYARD
     elephant_graveyard_food: int = 0
     total_population_given: int = 0
@@ -196,13 +205,16 @@ class _FoodTotals:
     plant: int = 0
     meat: int = 0
     bamboo: int = 0
+    # SPRING
+    egg: int = 0
     # ELEPHANT_GRAVEYARD
     elephant_graveyard: int = 0
 
     # ELEPHANT_GRAVEYARD
     @property
     def total(self) -> int:
-        return self.plant + self.meat + self.bamboo
+        # SPRING
+        return self.plant + self.meat + self.bamboo + self.egg
 
     def add(self, food_type: str, amount: int) -> None:
         setattr(self, food_type, getattr(self, food_type) + amount)
@@ -215,6 +227,8 @@ class TraitAssignmentParser:
         # ELEPHANT_GRAVEYARD
         self.includes_elephant_graveyard = False
         self.includes_bamboo_grove = False
+        # SPRING
+        self.includes_spring = False
 
     def parse_folder(self, folder: str | Path) -> dict[str, TraitAssignmentCounts]:
         """Parse game logs under ``folder``, recursively, and count assignments.
@@ -234,6 +248,8 @@ class TraitAssignmentParser:
         # ELEPHANT_GRAVEYARD
         self.includes_elephant_graveyard = False
         self.includes_bamboo_grove = False
+        # SPRING
+        self.includes_spring = False
         totals: defaultdict[str, TraitAssignmentCounts] = defaultdict(TraitAssignmentCounts)
         for log_path in log_paths:
             self._parse_log(log_path, totals)
@@ -248,9 +264,9 @@ class TraitAssignmentParser:
 
         A species qualifies if it has one or more copies of a trait on its
         board at the end of adaptation. Food is summed across that species'
-        scored plant, meat, and bamboo food in the same round. Qualifying
-        species that score no food are included in the average with a food
-        total of zero.
+        scored plant, meat, and bamboo food, plus eggs when Spring is enabled.
+        Qualifying species that score no food are included in the average with
+        a food total of zero.
         """
         directory = Path(folder)
         if not directory.is_dir():
@@ -263,6 +279,8 @@ class TraitAssignmentParser:
         # ELEPHANT_GRAVEYARD
         self.includes_elephant_graveyard = False
         self.includes_bamboo_grove = False
+        # SPRING
+        self.includes_spring = False
         totals: defaultdict[str, defaultdict[int, TraitRoundFoodStats]] = defaultdict(
             lambda: defaultdict(TraitRoundFoodStats)
         )
@@ -299,6 +317,8 @@ class TraitAssignmentParser:
         # ELEPHANT_GRAVEYARD
         self.includes_elephant_graveyard = False
         self.includes_bamboo_grove = False
+        # SPRING
+        self.includes_spring = False
         totals: defaultdict[tuple[str, ...], TraitCombinationStats] = defaultdict(
             TraitCombinationStats
         )
@@ -322,6 +342,8 @@ class TraitAssignmentParser:
         # ELEPHANT_GRAVEYARD
         self.includes_elephant_graveyard = False
         self.includes_bamboo_grove = False
+        # SPRING
+        self.includes_spring = False
         totals: defaultdict[str, SoloSpeciesStats] = defaultdict(SoloSpeciesStats)
         for log_path in log_paths:
             self._parse_solo_species_log(log_path, totals)
@@ -343,6 +365,8 @@ class TraitAssignmentParser:
         # ELEPHANT_GRAVEYARD
         self.includes_elephant_graveyard = False
         self.includes_bamboo_grove = False
+        # SPRING
+        self.includes_spring = False
         totals = {
             "winning_player": PlayerOutcomeStats(),
             "losing_player": PlayerOutcomeStats(),
@@ -430,6 +454,8 @@ class TraitAssignmentParser:
         totals.plant_food += game_stats.plant_food
         totals.meat_food += game_stats.meat_food
         totals.bamboo_food += game_stats.bamboo_food
+        # SPRING
+        totals.eggs_eaten += game_stats.eggs_eaten
         totals.elephant_graveyard_food += game_stats.elephant_graveyard_food
         totals.total_population_given += game_stats.total_population_given
         totals.total_population_lost += game_stats.total_population_lost
@@ -541,6 +567,8 @@ class TraitAssignmentParser:
             stats.plant_food += food.plant
             stats.meat_food += food.meat
             stats.bamboo_food += food.bamboo
+            # SPRING
+            stats.eggs_eaten += food.egg
             stats.elephant_graveyard_food += food.elephant_graveyard
 
     @staticmethod
@@ -686,6 +714,8 @@ class TraitAssignmentParser:
                     stats.total_plant_food += species_food.plant
                     stats.total_meat_food += species_food.meat
                     stats.total_bamboo_food += species_food.bamboo
+                    # SPRING
+                    stats.eggs_eaten += species_food.egg
                     stats.total_elephant_graveyard_food += (
                         species_food.elephant_graveyard
                     )
@@ -709,6 +739,17 @@ class TraitAssignmentParser:
             for line in lines
         ):
             self.includes_bamboo_grove = True
+        # SPRING
+        if any(
+            line.startswith("Minimodules:")
+            and "spring"
+            in {
+                minimodule.strip().casefold()
+                for minimodule in line.removeprefix("Minimodules:").split(",")
+            }
+            for line in lines
+        ):
+            self.includes_spring = True
         sections: defaultdict[int, dict[str, list[str]]] = defaultdict(dict)
         current_round: int | None = None
         phase: str | None = None
@@ -761,6 +802,8 @@ class TraitAssignmentParser:
                 food_totals.plant += int(match.group("plant"))
                 food_totals.meat += int(match.group("meat"))
                 food_totals.bamboo += int(match.group("bamboo") or 0)
+                # SPRING
+                food_totals.egg += int(match.group("egg") or 0)
                 continue
             for match in _FOOD_EATEN_PATTERN.finditer(line):
                 food_by_species[match.group("species")].add(
@@ -815,6 +858,8 @@ class TraitAssignmentParser:
                     plant=int(scored_match.group("plant")),
                     meat=int(scored_match.group("meat")),
                     bamboo=int(scored_match.group("bamboo")),
+                    # SPRING
+                    egg=int(scored_match.group("egg") or 0),
                 )
                 continue
 
@@ -917,6 +962,8 @@ class TraitAssignmentParser:
                 stats.total_plant_food += species_food.plant
                 stats.total_meat_food += species_food.meat
                 stats.total_bamboo_food += species_food.bamboo
+                # SPRING
+                stats.eggs_eaten += species_food.egg
                 stats.total_elephant_graveyard_food += (
                     species_food.elephant_graveyard
                 )
@@ -1005,6 +1052,8 @@ class TraitAssignmentParser:
                 stats.total_plant_food += species_food.plant
                 stats.total_meat_food += species_food.meat
                 stats.total_bamboo_food += species_food.bamboo
+                # SPRING
+                stats.eggs_eaten += species_food.egg
                 stats.total_elephant_graveyard_food += (
                     species_food.elephant_graveyard
                 )
