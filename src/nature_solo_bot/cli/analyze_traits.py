@@ -16,6 +16,9 @@ from ..analysis import (
     TraitPerformanceStats,
     TraitRoundFoodStats,
 )
+from ..analysis.trait_combination_comparison import (
+    write_trait_combination_comparison,
+)
 
 AnalysisCounts: TypeAlias = (
     dict[str, TraitAssignmentCounts]
@@ -567,9 +570,9 @@ def _parse_counts(options: argparse.Namespace) -> AnalysisCounts:
 
 
 # ELEPHANT_GRAVEYARD
-def _save_counts(options: argparse.Namespace, counts: AnalysisCounts) -> None:
+def _save_counts(options: argparse.Namespace, counts: AnalysisCounts) -> list[Path]:
     if options.output is None:
-        return
+        return []
 
     options.output.parent.mkdir(parents=True, exist_ok=True)
     with options.output.open("w", encoding="utf-8", newline="") as output_file:
@@ -610,6 +613,16 @@ def _save_counts(options: argparse.Namespace, counts: AnalysisCounts) -> None:
             )
         else:
             _write_assignment_csv(writer, counts)
+
+    output_paths = [options.output]
+    if options.trait_combinations:
+        comparison_output = options.output.with_name(
+            f"{options.output.stem}_drop_one_comparisons.csv"
+        )
+        output_paths.extend(
+            write_trait_combination_comparison(options.output, comparison_output)
+        )
+    return output_paths
 
 
 # ELEPHANT_GRAVEYARD
@@ -679,8 +692,7 @@ def run_analysis(
             includes_spring=False,
         )
         counts = _parse_counts(options)
-        _save_counts(options, counts)
-        output_paths.append(options.output)
+        output_paths.extend(_save_counts(options, counts))
         if progress_callback is not None:
             progress_callback(completed, len(analyses))
     return output_paths
@@ -738,11 +750,11 @@ def main() -> int:
     except ValueError as error:
         parser.error(str(error))
 
-    _save_counts(options, counts)
+    output_paths = _save_counts(options, counts)
     _display_counts(options, counts)
 
-    if options.output is not None:
-        print(f"CSV saved to {options.output}")
+    for output_path in output_paths:
+        print(f"CSV saved to {output_path}")
     return 0
 
 

@@ -124,6 +124,10 @@ starting population. Species with no traits are included under `No traits`.
 Game logs also report how many Avid Forager cards were present in the Nature
 deck, including the setup food card, to make Promo deck contents easy to
 verify.
+Generating `trait_combinations.csv` also generates
+`trait_combinations_drop_one_comparisons.csv` and
+`trait_combinations_removed_trait_averages.csv` beside it. The desktop
+Analysis tab does the same whenever **Trait combinations** is selected.
 
 To aggregate the same metrics by Solo species card instead of by trait
 combination, run:
@@ -167,3 +171,30 @@ over decisive exposed player-games, excluding ties, and is blank when there
 are no decisive samples. These are associations, not controlled estimates of
 a trait's causal effect. The desktop Analysis tab also offers **Trait
 performance**.
+
+To run the drop-one comparison directly on an existing combinations CSV
+without re-parsing game logs, run:
+
+```powershell
+.\.venv\Scripts\python.exe -m src.nature_solo_bot.cli.compare_trait_combinations output\core\hardest\analysis\trait_combinations.csv
+```
+
+This command writes `trait_combinations_drop_one_comparisons.csv` and
+`trait_combinations_removed_trait_averages.csv` beside the input by default;
+`--output` can select another path for the detailed comparison report. The
+detailed report writes one row per distinct one-trait removal. For example,
+`Fast + Fast + Social` is compared with `Fast + Social` and `Fast + Fast`;
+duplicate copies that produce the same subset are compared only once. It
+reports the difference in average food per species-round, extinction rate,
+and food per starting population, with both sample counts. Differences are
+the full combination's value minus the smaller combination's value. If a
+smaller combination is absent from the input CSV, its comparison row is
+marked `subset_missing` and its metrics are left blank. This uses aggregated
+CSV statistics, so the comparisons are descriptive and do not control for
+Solo species, round, or other game conditions.
+
+The removed-trait averages file has one row per removed trait. It gives the
+unweighted arithmetic mean of each numeric column in the detailed report
+across that trait's comparison rows. Blank values are skipped independently
+for each column; comparison, available-subset, and missing-subset counts are
+included so the sample behind each average is visible.

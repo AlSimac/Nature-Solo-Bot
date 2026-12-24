@@ -792,21 +792,49 @@ class TraitAssignmentParserTest(unittest.TestCase):
 
             eg_rows = []
             for report in eg_reports:
+                if report.name in {
+                    "trait_combinations_drop_one_comparisons.csv",
+                    "trait_combinations_removed_trait_averages.csv",
+                }:
+                    continue
                 with report.open(encoding="utf-8", newline="") as report_file:
                     eg_rows.append(list(csv.reader(report_file)))
             core_headers = []
             for report in core_reports:
+                if report.name in {
+                    "trait_combinations_drop_one_comparisons.csv",
+                    "trait_combinations_removed_trait_averages.csv",
+                }:
+                    continue
                 with report.open(encoding="utf-8", newline="") as report_file:
                     core_headers.append(next(csv.reader(report_file)))
             bamboo_headers = []
             for report in bamboo_reports:
+                if report.name in {
+                    "trait_combinations_drop_one_comparisons.csv",
+                    "trait_combinations_removed_trait_averages.csv",
+                }:
+                    continue
                 with report.open(encoding="utf-8", newline="") as report_file:
                     bamboo_headers.append(next(csv.reader(report_file)))
             spring_reports_rows = []
             for report in spring_reports:
+                if report.name in {
+                    "trait_combinations_drop_one_comparisons.csv",
+                    "trait_combinations_removed_trait_averages.csv",
+                }:
+                    continue
                 with report.open(encoding="utf-8", newline="") as report_file:
                     spring_reports_rows.append(list(csv.reader(report_file)))
 
+        self.assertIn(
+            "trait_combinations_drop_one_comparisons.csv",
+            {report.name for report in eg_reports},
+        )
+        self.assertIn(
+            "trait_combinations_removed_trait_averages.csv",
+            {report.name for report in eg_reports},
+        )
         for rows in eg_rows:
             self.assertEqual(rows[0][-1], "food_eaten_from_eg")
             self.assertNotIn("bamboo_food", rows[0])
