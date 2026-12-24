@@ -5,7 +5,6 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from nature_solo_bot.const import ELEPHANT_GRAVEYARD
 from src.nature_solo_bot.analysis import GameLogger, TraitAssignmentParser
 from src.nature_solo_bot.cli.run_experiments import RunExperiments, main
 from src.nature_solo_bot.engine.game_engine import GameEngine
@@ -19,6 +18,8 @@ from src.nature_solo_bot.game.model.state import Difficulty, GameState
 from src.nature_solo_bot.game.model.trait_card import TraitCard
 from src.nature_solo_bot.game.model.trait_cards import SCAVENGING
 from src.nature_solo_bot.game.rules.feeding import FeedingRules
+
+ELEPHANT_GRAVEYARD = Minimodules.ELEPHANT_GRAVEYARD
 
 
 class BatchRunnerTest(unittest.TestCase):

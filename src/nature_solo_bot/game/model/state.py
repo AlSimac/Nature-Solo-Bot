@@ -6,6 +6,7 @@ from enum import Enum
 from nature_solo_bot.const import BAMBOO, BAMBOO_GROVE, EGG, ELEPHANT_GRAVEYARD, NATURE, PLANT
 
 from .card import Card
+from .minimodules import Minimodules
 from .player import Player
 
 
@@ -79,7 +80,9 @@ class GameState:
             BAMBOO: 0,
         }
         # Mini modules
-        self.minimodules = list(minimodules or [])
+        self.minimodules = [
+            Minimodules.normalize(minimodule) for minimodule in minimodules or []
+        ]
 
         # ELEPHANT_GRAVEYARD
         if ELEPHANT_GRAVEYARD in self.minimodules:

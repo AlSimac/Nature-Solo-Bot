@@ -7,7 +7,6 @@ from unittest.mock import patch
 from ..const import BAMBOO, BAMBOO_GROVE, ELEPHANT_GRAVEYARD, MEAT, NATURE, PLANT
 from ..engine.action_applier import ActionApplier
 from ..engine.game_engine import GameEngine
-from ..game.model.minimodules import Minimodules
 from ..game.model.player import Player
 from ..game.model.species import Species, TreeColor
 from ..game.model.state import GameState
