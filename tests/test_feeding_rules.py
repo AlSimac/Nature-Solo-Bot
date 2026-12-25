@@ -3,7 +3,7 @@ from random import Random
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from src.nature_solo_bot.const import BAMBOO, PLANT
+from src.nature_solo_bot.const import BAMBOO, EGG, PLANT, SPRING
 from src.nature_solo_bot.engine.action_applier import ActionApplier
 from src.nature_solo_bot.game.model.hunter_card import HunterCard
 from src.nature_solo_bot.game.model.modules import BAMBOO_GROVE
@@ -31,10 +31,134 @@ from src.nature_solo_bot.game.rules.feeding import FeedingRules
 
 
 class FeedingRulesTest(unittest.TestCase):
+    def test_take_feeding_turn_skips_player_that_already_passed(self):
+        player, opponent = Player.init_two_players()
+        species = Species(solo_card=SoloSpecies(), round_created=1)
+        species.population = 2
+        player.species.append(species)
+        player.passing = True
+        state = GameState(minimodules=[SPRING])
+        state.players = [player, opponent]
+        state.watering_hole_egg = {player: 1, opponent: 0}
+
+        FeedingRules.take_feeding_turn(state, player, Random(1))
+
+        self.assertEqual(species.population, 2)
+        self.assertEqual(state.watering_hole_egg[player], 1)
+
+    def test_discard_egg_then_orders_newly_hungry_species(self):
+        player, opponent = Player.init_two_players()
+        species = Species(solo_card=SoloSpecies(), round_created=1)
+        species.population = 1
+        species.plant_food = 1
+        player.species.append(species)
+        state = GameState(minimodules=[SPRING])
+        state.players = [player, opponent]
+        state.watering_hole_egg = {player: 1, opponent: 0}
+        state.watering_hole_plant = 5
+
+        FeedingRules.take_feeding_turn(state, player, Random(1))
+
+        self.assertEqual(species.population, 2)
+        self.assertEqual(species.plant_food, 2)
+        self.assertEqual(state.watering_hole_egg[player], 0)
+
+    def test_hungry_opportunistic_prevents_egg_discard(self):
+        player, opponent = Player.init_two_players()
+        species = Species(solo_card=SoloSpecies(), round_created=1)
+        species.population = 2
+        species.add_trait_card(TraitCard(OPPORTUNISTIC), max_traits=3)
+        player.species.append(species)
+        state = GameState(minimodules=[SPRING])
+        state.players = [player, opponent]
+        state.watering_hole_egg = {player: 1, opponent: 0}
+        state.watering_hole_plant = 5
+
+        FeedingRules.take_feeding_turn(state, player, Random(1))
+
+        self.assertEqual(species.population, 2)
+        self.assertEqual(state.watering_hole_egg[player], 1)
+
+    def test_opportunistic_forager_eats_opponent_egg_before_other_food(self):
+        player, opponent = Player.init_two_players()
+        forager = Species(solo_card=SoloSpecies(), round_created=1)
+        forager.population = 3
+        forager.add_trait_card(TraitCard(OPPORTUNISTIC), max_traits=3)
+        player.species.append(forager)
+        state = GameState(minimodules=[SPRING])
+        state.players = [player, opponent]
+        state.watering_hole_egg = {player: 0, opponent: 1}
+        state.watering_hole_plant = 5
+
+        FeedingRules.take_feeding_turn(state, player, Random(1))
+
+        self.assertEqual(forager.egg_food, 1)
+        self.assertEqual(state.watering_hole_egg[opponent], 0)
+        self.assertEqual(state.watering_hole_plant, 5)
+
+    def test_opponent_egg_preempts_higher_gain_non_opportunistic_forage(self):
+        player, opponent = Player.init_two_players()
+        high_gain_forager = Species(solo_card=SoloSpecies(), round_created=1)
+        high_gain_forager.population = 3
+        high_gain_forager.size = 3
+        opportunistic_forager = Species(solo_card=SoloSpecies(), round_created=2)
+        opportunistic_forager.population = 5
+        opportunistic_forager.add_trait_card(TraitCard(OPPORTUNISTIC), max_traits=3)
+        player.species.extend([high_gain_forager, opportunistic_forager])
+        state = GameState(minimodules=[SPRING])
+        state.players = [player, opponent]
+        state.watering_hole_egg = {player: 0, opponent: 1}
+        state.watering_hole_plant = 5
+
+        FeedingRules.take_feeding_turn(state, player, Random(1))
+
+        self.assertEqual(opportunistic_forager.egg_food, 1)
+        self.assertEqual(opportunistic_forager.meat_food, 2)
+        self.assertEqual(state.watering_hole_egg[opponent], 0)
+        self.assertEqual(high_gain_forager.plant_food, 0)
+        self.assertEqual(state.watering_hole_plant, 5)
+
+    def test_social_opportunistic_forager_eats_opponent_then_own_eggs(self):
+        player, opponent = Player.init_two_players()
+        forager = Species(solo_card=SoloSpecies(), round_created=1)
+        forager.population = 10
+        forager.add_trait_card(TraitCard(OPPORTUNISTIC), max_traits=3)
+        forager.add_trait_card(TraitCard(SOCIAL), max_traits=3)
+        player.species.append(forager)
+        state = GameState(minimodules=[SPRING])
+        state.players = [player, opponent]
+        state.watering_hole_egg = {player: 2, opponent: 1}
+        state.watering_hole_plant = 5
+
+        FeedingRules.take_feeding_turn(state, player, Random(1))
+
+        self.assertEqual(forager.egg_food, 3)
+        self.assertEqual(state.watering_hole_egg, {player: 0, opponent: 0})
+        self.assertEqual(state.watering_hole_plant, 5)
+
+    def test_game_state_get_opponent_returns_the_other_player_object(self):
+        player = Player(name="Rani", player_id=1)
+        opponent = Player(name="Radwin", player_id=2)
+        state = GameState()
+        state.players = [player, opponent]
+
+        self.assertIs(state.get_opponent(player), opponent)
+        self.assertIs(state.get_opponent(opponent), player)
+
     def test_game_state_has_bamboo_food_key_without_bamboo_grove(self):
         state = GameState()
 
         self.assertEqual(state.watering_hole_food[BAMBOO], 0)
+
+    def test_total_watering_hole_food_counts_both_players_eggs(self):
+        state = GameState(modules=[BAMBOO_GROVE])
+        first_player, second_player = Player.init_two_players()
+        state.players = [first_player, second_player]
+        state.watering_hole_egg = {first_player: 2, second_player: 3}
+        state.watering_hole_plant = 4
+        state.watering_hole_bamboo = 1
+
+        self.assertEqual(state.total_watering_hole_food, 10)
 
     # ELEPHANT_GRAVEYARD
     def test_elephant_graveyard_string_name_triggers_population_loss_food(self):

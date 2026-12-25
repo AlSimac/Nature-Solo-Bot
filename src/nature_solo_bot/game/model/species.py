@@ -1,6 +1,6 @@
 from enum import Enum
 
-from nature_solo_bot.const import BAMBOO, BAMBOO_GROVE, MEAT, PLANT
+from nature_solo_bot.const import BAMBOO, BAMBOO_GROVE, EGG, MEAT, PLANT
 
 from .solo_species import SoloSpecies
 from .trait import Trait
@@ -25,10 +25,11 @@ class Species:
         self.round_created: int = round_created
         self.population: int = 1
         self.size: int = 1
-        # BAMBOO_GROVE
+        # SPRING, BAMBOO_GROVE
         self.eaten_food: dict[str, int] = {
             PLANT: 0,
             MEAT: 0,
+            EGG: 0,
             BAMBOO: 0,
         }
         self.tree_color = TreeColor.PINK
@@ -51,11 +52,22 @@ class Species:
     def meat_food(self, value: int) -> None:
         self.eaten_food[MEAT] = value
 
+    # SPRING
+    @property
+    def egg_food(self) -> int:
+        return self.eaten_food[EGG]
+
+    # SPRING
+    @egg_food.setter
+    def egg_food(self, value: int) -> None:
+        self.eaten_food[EGG] = value
+
     # BAMBOO_GROVE
     @property
     def bamboo_food(self) -> int:
         return self.eaten_food[BAMBOO]
 
+    # BAMBOO_GROVE
     @bamboo_food.setter
     def bamboo_food(self, value: int) -> None:
         self.eaten_food[BAMBOO] = value
@@ -147,9 +159,7 @@ class Species:
             or len(self.trait_cards) > max_traits
             or (new_card.trait.effect_id == AVID_FORAGER.effect_id and self.size > 2)
             # BAMBOO_GROVE
-            or (
-                new_card.trait.effect_id == MONOPHAGOUS.effect_id and self.is_hunter
-            )
+            or (new_card.trait.effect_id == MONOPHAGOUS.effect_id and self.is_hunter)
         ):
             return False
 

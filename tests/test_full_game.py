@@ -219,12 +219,13 @@ class FullGameTest(unittest.TestCase):
                 trace.write("    no feeding action")
             feeding_actions = None
 
-        def trace_forage(state, species) -> None:
-            before_food = species.plant_food
-            original_forage(state, species)
-            amount = species.plant_food - before_food
+        def trace_forage(state, species, food_type="plant_food") -> None:
+            before_food = species.eaten_food[food_type]
+            original_forage(state, species, food_type)
+            amount = species.eaten_food[food_type] - before_food
             record_feeding_action(
-                f"{trace.species_id(species)} ate {amount} plant food"
+                f"{trace.species_id(species)} ate "
+                f"{amount} {food_type.removesuffix('_food')} food"
             )
 
         def trace_hunt(state, player, species) -> bool:
@@ -318,13 +319,13 @@ class FullGameTest(unittest.TestCase):
                 f"(population {before_population} to {status})"
             )
 
-        def trace_discard(state, player, rng) -> None:
+        def trace_discard(state, player, rng, food_type="plant_food") -> None:
             previous_discard_size = len(state.nature_discard)
-            original_discard(state, player, rng)
+            original_discard(state, player, rng, food_type)
             for card in state.nature_discard[previous_discard_size:]:
                 record_feeding_action(
                     f"{player.name} discarded {trace.card_name(card)} for "
-                    f"{card.food_value} plant food"
+                    f"{card.food_value} {food_type.removesuffix('_food')} food"
                 )
 
         def trace_feeding() -> None:

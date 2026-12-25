@@ -3,10 +3,10 @@
 from dataclasses import dataclass, field
 from enum import Enum
 
-from nature_solo_bot.const import BAMBOO, BAMBOO_GROVE, NATURE, PLANT
-from nature_solo_bot.game.model.minimodules import Minimodules
+from nature_solo_bot.const import BAMBOO, BAMBOO_GROVE, EGG, ELEPHANT_GRAVEYARD, NATURE, PLANT
 
 from .card import Card
+from .minimodules import Minimodules
 from .player import Player
 
 
@@ -73,16 +73,19 @@ class GameState:
         # watering hole
         self.food_card: Card | None = None
         self.plant_per_round: int = 0
-        # BAMBOO_GROVE
+        # SPRING, BAMBOO_GROVE
         self.watering_hole_food: dict[str, int] = {
             PLANT: 0,
+            EGG: {player: 0 for player in self.players},
             BAMBOO: 0,
         }
         # Mini modules
-        self.minimodules = list(minimodules or [])
+        self.minimodules = [
+            Minimodules.normalize(minimodule) for minimodule in minimodules or []
+        ]
 
         # ELEPHANT_GRAVEYARD
-        if Minimodules.ELEPHANT_GRAVEYARD in self.minimodules:
+        if ELEPHANT_GRAVEYARD in self.minimodules:
             self.elephant_graveyard_meat = 0
 
         for module in self.modules:
@@ -106,7 +109,10 @@ class GameState:
 
     @property
     def total_watering_hole_food(self) -> int:
-        return sum(self.watering_hole_food.values())
+        non_egg_food = sum(
+            amount for food_type, amount in self.watering_hole_food.items() if food_type != EGG
+        )
+        return non_egg_food + sum(self.watering_hole_egg.values())
 
     @property
     def watering_hole_plant(self) -> int:
@@ -115,6 +121,22 @@ class GameState:
     @watering_hole_plant.setter
     def watering_hole_plant(self, amount: int) -> None:
         self.watering_hole_food[PLANT] = amount
+
+    # SPRING
+    @property
+    def watering_hole_egg(self) -> dict[Player, int]:
+        return self.watering_hole_food[EGG]
+
+    @watering_hole_egg.setter
+    def watering_hole_egg(self, amount: dict[Player, int]) -> None:
+        self.watering_hole_food[EGG] = amount
+
+    def get_opponent(self, player: Player) -> Player | None:
+        """Return the other player object, or None if no opponent is available."""
+        return next(
+            (candidate for candidate in self.players if candidate is not player),
+            None,
+        )
 
     # BAMBOO_GROVE
     @property

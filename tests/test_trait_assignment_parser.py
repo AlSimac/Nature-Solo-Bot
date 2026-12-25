@@ -10,6 +10,54 @@ from src.nature_solo_bot.cli.analyze_traits import run_analysis
 
 
 class TraitAssignmentParserTest(unittest.TestCase):
+    # SPRING
+    def test_player_position_report_includes_eggs_eaten_for_spring_games(self):
+        log_lines = (
+            "FULL GAME SETUP",
+            "Minimodules: Spring",
+            "Players: Rani, Radwin",
+            "Rounds: 1",
+            "First player: Rani",
+            "ROUND 1 - ADAPTATION",
+            "Species at the end of adaptation:",
+            "Rani hand: empty",
+            "  S1 Fox (tree=PINK, size=1, population=1, traits=[Fast])",
+            "Radwin hand: empty",
+            "  S2 Bear (tree=PINK, size=1, population=1, traits=[none])",
+            "ROUND 1 - FEEDING",
+            "  Rani turn: S1 ate 2 egg food (Spring)",
+            "Watering hole after feeding: 0 plant, 0 bamboo; Spring eggs: Rani=0, Radwin=0",
+            "  Rani after feeding:",
+            "    S1 Fox (tree=PINK, size=1, population=1, traits=[Fast])",
+            "  Radwin after feeding:",
+            "    S2 Bear (tree=PINK, size=1, population=1, traits=[none])",
+            "ROUND 1 - SCORING",
+            "    S1 scored food: 0 plant, 0 meat, 0 bamboo, 2 egg",
+            "    S2 scored food: 0 plant, 0 meat, 0 bamboo, 0 egg",
+            "Winner: Rani",
+        )
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            logs = root / "logs"
+            logs.mkdir()
+            (logs / "gamelog_1_spring.log").write_text(
+                "\n".join(log_lines),
+                encoding="utf-8",
+            )
+            parser = TraitAssignmentParser()
+            stats = parser.parse_winner_loser(logs)
+            report_path = run_analysis(
+                logs,
+                root / "reports",
+                ("player_positions",),
+            )[0]
+            with report_path.open(encoding="utf-8", newline="") as report_file:
+                report_rows = list(csv.reader(report_file))
+
+        self.assertTrue(parser.includes_spring)
+        self.assertEqual(stats["winning_player"].eggs_eaten, 2)
+        self.assertIn(["Eggs eaten", "2", "0", "0"], report_rows)
+
     # ELEPHANT_GRAVEYARD
     def test_player_position_report_aggregates_game_and_species_stats(self):
         log_lines = (
@@ -492,6 +540,136 @@ class TraitAssignmentParserTest(unittest.TestCase):
         self.assertEqual(by_trait["Fast"][1].total_bamboo_food, 0)
         self.assertEqual(by_trait["Fast"][2].total_bamboo_food, 3)
 
+    def test_trait_performance_uses_round_one_exposure_and_all_feeding_rounds(self):
+        games = (
+            (
+                "first",
+                (
+                    "Players: Rani, Radwin",
+                    "Rounds: 1",
+                    "First player: Rani",
+                    "ROUND 1 - ADAPTATION",
+                    "Species at the end of adaptation:",
+                    "Rani hand: empty",
+                    "  S1 Fox (tree=PINK, size=1, population=3, "
+                    "traits=[Fast, Fast, Social])",
+                    "Radwin hand: empty",
+                    "  S2 Bear (tree=PINK, size=1, population=2, traits=[Clawed])",
+                    "ROUND 1 - FEEDING",
+                    "  Rani turn: S1 ate 2 plant food",
+                    "  Radwin turn: S2 ate 1 plant food",
+                    "Watering hole after feeding: 0 plant",
+                    "  Rani after feeding:",
+                    "    S1 Fox (tree=PINK, size=1, population=2, "
+                    "traits=[Fast, Fast, Social])",
+                    "  Radwin after feeding:",
+                    "    S2 Bear (tree=PINK, size=1, population=1, traits=[Clawed])",
+                    "ROUND 1 - SCORING",
+                    "    S1 scored food: 2 plant, 0 meat, 0 bamboo",
+                    "    S2 scored food: 1 plant, 0 meat, 0 bamboo",
+                    "Completed rounds: 1; final scores: Rani=10, Radwin=8",
+                    "Winner: Rani",
+                ),
+            ),
+            (
+                "second",
+                (
+                    "Players: Rani, Radwin",
+                    "Rounds: 1",
+                    "First player: Radwin",
+                    "ROUND 1 - ADAPTATION",
+                    "Species at the end of adaptation:",
+                    "Rani hand: empty",
+                    "  S1 Fox (tree=PINK, size=1, population=1, traits=[Fast])",
+                    "Radwin hand: empty",
+                    "  S2 Bear (tree=PINK, size=1, population=1, traits=[Clawed])",
+                    "ROUND 1 - FEEDING",
+                    "  Rani turn: S1 ate 0 plant food",
+                    "  Radwin turn: S2 ate 1 plant food",
+                    "Watering hole after feeding: 0 plant",
+                    "  Rani: S1 Fox ate 0 food (0 plant, 0 meat, 0 bamboo); "
+                    "population 1 to extinct",
+                    "  Radwin after feeding:",
+                    "    S2 Bear (tree=PINK, size=1, population=1, traits=[Clawed])",
+                    "ROUND 1 - SCORING",
+                    "    S1 scored food: 0 plant, 0 meat, 0 bamboo",
+                    "    S2 scored food: 1 plant, 0 meat, 0 bamboo",
+                    "Completed rounds: 1; final scores: Rani=3, Radwin=5",
+                    "Winner: Radwin",
+                ),
+            ),
+            (
+                "tied",
+                (
+                    "Players: Rani, Radwin",
+                    "Rounds: 1",
+                    "First player: Rani",
+                    "ROUND 1 - ADAPTATION",
+                    "Species at the end of adaptation:",
+                    "Rani hand: empty",
+                    "  S1 Fox (tree=PINK, size=1, population=1, traits=[Tusked])",
+                    "Radwin hand: empty",
+                    "  S2 Bear (tree=PINK, size=1, population=1, traits=[Clawed])",
+                    "ROUND 1 - FEEDING",
+                    "Watering hole after feeding: 0 plant",
+                    "  Rani after feeding:",
+                    "    S1 Fox (tree=PINK, size=1, population=1, traits=[Tusked])",
+                    "  Radwin after feeding:",
+                    "    S2 Bear (tree=PINK, size=1, population=1, traits=[Clawed])",
+                    "ROUND 1 - SCORING",
+                    "    S1 scored food: 0 plant, 0 meat, 0 bamboo",
+                    "    S2 scored food: 0 plant, 0 meat, 0 bamboo",
+                    "Completed rounds: 1; final scores: Rani=4, Radwin=4",
+                    "Winner: None",
+                ),
+            ),
+        )
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            logs = root / "logs"
+            logs.mkdir()
+            for name, log_lines in games:
+                (logs / f"gamelog_{name}.log").write_text(
+                    "\n".join(log_lines),
+                    encoding="utf-8",
+                )
+
+            stats = TraitAssignmentParser().parse_trait_performance(logs)
+            report_path = run_analysis(
+                logs,
+                root / "reports",
+                ("trait_performance",),
+            )[0]
+            with report_path.open(encoding="utf-8", newline="") as report_file:
+                report_rows = list(csv.DictReader(report_file))
+
+        fast = stats[("trait", ("Fast",))]
+        self.assertEqual((fast.exposed_player_games, fast.wins, fast.losses), (2, 1, 1))
+        self.assertEqual(fast.win_rate, 0.5)
+        self.assertEqual(fast.average_score_margin, 0)
+        self.assertEqual((fast.species_rounds_present, fast.times_extinct), (2, 1))
+        self.assertEqual(fast.extinction_rate, 0.5)
+        self.assertEqual(fast.food_per_starting_population, 0.5)
+        combo = stats[("combination", ("Fast", "Fast", "Social"))]
+        self.assertEqual((combo.exposed_player_games, combo.wins), (1, 1))
+        tied_trait = stats[("trait", ("Tusked",))]
+        self.assertEqual((tied_trait.exposed_player_games, tied_trait.ties), (1, 1))
+        self.assertIsNone(tied_trait.win_rate)
+        self.assertEqual(len(report_rows), len(stats))
+        fast_row = next(
+            row
+            for row in report_rows
+            if row["category"] == "trait" and row["trait_or_combination"] == "Fast"
+        )
+        self.assertEqual(fast_row["win_rate_decisive_games"], "50.00%")
+        self.assertEqual(fast_row["food_per_starting_population"], "0.50")
+        tied_row = next(
+            row
+            for row in report_rows
+            if row["category"] == "trait" and row["trait_or_combination"] == "Tusked"
+        )
+        self.assertEqual(tied_row["win_rate_decisive_games"], "")
+
     def test_excludes_monophagous_food_types_without_exact_scored_food_line(self):
         log_lines = (
             "Players: Rani, Radwin",
@@ -576,19 +754,87 @@ class TraitAssignmentParserTest(unittest.TestCase):
                 analyses,
             )
 
+            spring_lines = tuple(
+                line.replace(
+                    "Minimodules: Elephant Graveyard",
+                    "Minimodules: Spring",
+                )
+                .replace(
+                    "S1 ate 1 meat food (Elephant Graveyard)",
+                    "S1 gained 1 population (discarded a Spring egg); "
+                    "S1 ate 2 egg food (Spring)",
+                )
+                .replace(
+                    "food (plant/meat/bamboo)=0/0/0",
+                    "food (plant/meat/bamboo/egg)=0/0/0/2",
+                )
+                .replace(
+                    "food (plant/meat/bamboo)=0/1/0",
+                    "food (plant/meat/bamboo/egg)=0/0/0/2",
+                )
+                .replace(
+                    "0 plant, 1 meat, 0 bamboo",
+                    "0 plant, 0 meat, 0 bamboo, 2 egg",
+                )
+                for line in log_lines
+            )
+            spring_logs = root / "spring_logs"
+            spring_logs.mkdir()
+            (spring_logs / "gamelog_1_spring.log").write_text(
+                "\n".join(spring_lines),
+                encoding="utf-8",
+            )
+            spring_reports = run_analysis(
+                spring_logs,
+                root / "spring_reports",
+                analyses,
+            )
+
             eg_rows = []
             for report in eg_reports:
+                if report.name in {
+                    "trait_combinations_drop_one_comparisons.csv",
+                    "trait_combinations_removed_trait_averages.csv",
+                }:
+                    continue
                 with report.open(encoding="utf-8", newline="") as report_file:
                     eg_rows.append(list(csv.reader(report_file)))
             core_headers = []
             for report in core_reports:
+                if report.name in {
+                    "trait_combinations_drop_one_comparisons.csv",
+                    "trait_combinations_removed_trait_averages.csv",
+                }:
+                    continue
                 with report.open(encoding="utf-8", newline="") as report_file:
                     core_headers.append(next(csv.reader(report_file)))
             bamboo_headers = []
             for report in bamboo_reports:
+                if report.name in {
+                    "trait_combinations_drop_one_comparisons.csv",
+                    "trait_combinations_removed_trait_averages.csv",
+                }:
+                    continue
                 with report.open(encoding="utf-8", newline="") as report_file:
                     bamboo_headers.append(next(csv.reader(report_file)))
+            spring_reports_rows = []
+            for report in spring_reports:
+                if report.name in {
+                    "trait_combinations_drop_one_comparisons.csv",
+                    "trait_combinations_removed_trait_averages.csv",
+                }:
+                    continue
+                with report.open(encoding="utf-8", newline="") as report_file:
+                    spring_reports_rows.append(list(csv.reader(report_file)))
 
+        self.assertIn(
+            "trait_combinations_drop_one_comparisons.csv",
+            {report.name for report in eg_reports},
+        )
+        self.assertIn(
+            "trait_combinations_removed_trait_averages.csv",
+            {report.name for report in eg_reports},
+        )
         for rows in eg_rows:
             self.assertEqual(rows[0][-1], "food_eaten_from_eg")
             self.assertNotIn("bamboo_food", rows[0])
@@ -603,6 +849,11 @@ class TraitAssignmentParserTest(unittest.TestCase):
         self.assertTrue(
             all("bamboo_food" in header for header in bamboo_headers)
         )
+        for rows in spring_reports_rows:
+            egg_column = rows[0].index("eggs_eaten")
+            self.assertEqual(rows[1][egg_column], "2")
+        self.assertTrue(all("eggs_eaten" not in header for header in core_headers))
+        self.assertTrue(all("eggs_eaten" not in header for header in bamboo_headers))
 
 
 if __name__ == "__main__":

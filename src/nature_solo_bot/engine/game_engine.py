@@ -60,6 +60,7 @@ class GameEngine:
         state.seed = self.seed
         # Instantiate two players for the game
         state.players = Player.init_two_players()
+        state.watering_hole_egg = {player: 0 for player in state.players}
         state.active_player_index = 1
         # Decks preparation
         GameSetup.shuffle_all_decks(

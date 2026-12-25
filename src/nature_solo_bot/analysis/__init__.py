@@ -7,6 +7,7 @@ from .trait_assignment_parser import (
     TraitAssignmentCounts,
     TraitAssignmentParser,
     TraitCombinationStats,
+    TraitPerformanceStats,
     TraitRoundFoodStats,
 )
 
@@ -15,6 +16,7 @@ __all__ = [
     "TraitAssignmentCounts",
     "TraitAssignmentParser",
     "TraitCombinationStats",
+    "TraitPerformanceStats",
     "TraitRoundFoodStats",
     "SoloSpeciesStats",
     "PlayerOutcomeStats",

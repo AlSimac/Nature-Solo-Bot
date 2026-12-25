@@ -8,6 +8,8 @@ The diagrams below document the solo engine's feeding behavior for games of Natu
 
 Elephant Graveyard is a mini-module that can be used with Nature. Its population-loss trigger and Scavenging rules are shown in the dedicated flow below.
 
+Spring adds eggs to the watering hole and lets Opportunistic species eat eggs before ordinary food. It can also discard an owned egg at the start of a feeding turn to add population.
+
 ### Phase and turn flow
 
 ```mermaid
@@ -21,8 +23,18 @@ flowchart TD
     E -- No --> H{"Does this player have a hungry species?"}
     H -- No --> I["Mark player as passing"]
     I --> G
-    H -- Yes --> J["Build feeding candidate order"]
-    J --> K{"Any untried candidate species?"}
+    H -- Yes --> J{"Spring enabled, owned egg present, and no hungry Opportunistic species?"}
+    J -- Yes --> J1["Discard one owned egg and add 1 population to the oldest Opportunistic species, or oldest species"]
+    J -- No --> K0["Build feeding candidate order"]
+    J1 --> K0
+    K0 --> EE{"Spring enabled and first eligible hungry Opportunistic candidate found?"}
+    EE -- Yes --> EF{"Opponent egg present, or no plant food and owned egg present?"}
+    EF -- Yes --> EG["Eat 1 egg; remove opponent eggs first, then owned eggs"]
+    EG --> EH["Resolve post-forage triggers, then finish this feeding turn"]
+    EH --> G
+    EF -- No --> K
+    EE -- No --> K
+    K{"Any untried candidate species?"}
     K -- Yes --> L{"Is candidate a hunter?"}
     L -- No --> M{"Available plant food estimate > 0?"}
     M -- No --> K
@@ -65,7 +77,7 @@ flowchart TD
     A["Begin initial forage"] --> B["Estimate amount: size + 2 per Clawed + 2 per Social"]
     B --> C["Cap by hungry population and available plant-food estimate"]
     C --> D{"Watering hole has enough plants for estimate?"}
-    D -- No, hand has cards --> E["Discard a random card; add its printed food value as plants"]
+    D -- No, hand has cards --> E["Discard a random card; add its printed food value as plants, plus 1 owned egg with Spring"]
     E --> B
     D -- Yes --> F{"Any plant remains in watering hole?"}
     D -- No, hand empty --> F
@@ -127,7 +139,36 @@ flowchart TD
     K --> L["Feeding action succeeds; continue the round"]
 ```
 
+### Spring mini-module
+
+```mermaid
+flowchart TD
+    A["At the start of the active player's feeding turn"] --> B{"Spring enabled?"}
+    B -- No --> Z["Continue normally"]
+    B -- Yes --> C{"Owned egg in the watering hole?"}
+    C -- No --> Z
+    C -- Yes --> D{"Any hungry species with Opportunistic?"}
+    D -- Yes --> Z
+    D -- No --> E["Discard one owned egg"]
+    E --> F{"Any species with Opportunistic?"}
+    F -- Yes --> G["Add 1 population to the oldest Opportunistic species"]
+    F -- No --> H["Add 1 population to the oldest species"]
+    G --> Z
+    H --> Z
+
+    I["After candidate order is built"] --> J{"Opponent has eggs?"}
+    J -- Yes --> K["Eligible Opportunistic foragers may eat 1 egg before plants"]
+    J -- No --> L{"Any plant food remains?"}
+    L -- Yes --> M["Do not eat owned eggs before ordinary plant food"]
+    L -- No --> N["Eligible Opportunistic foragers may eat 1 owned egg"]
+    K --> O["Remove opponent eggs first, then owned eggs"]
+    N --> O
+    O --> P["Resolve post-forage triggers and finish this feeding turn"]
+```
+
 Foragers are ordered once at the start of the player's turn by projected total food gain, with original species order breaking ties; hunters follow in species order. Refilling does not rebuild that order or change the selected forager. Each successful forage resolves Opportunistic effects before the next Avid Forager attempt. Projections value each card in hand at three plants; an actual refill adds the discarded card's printed food value.
+
+With Spring enabled, at the start of the player's feeding turn an owned egg is discarded to add one population if no hungry Opportunistic species is present. The egg is used on the oldest Opportunistic species; if none has the trait, it is used on the oldest species. After candidate order is built, the engine gives eligible hungry Opportunistic foragers first access to eggs: opponent eggs are preferred over plant food and can be eaten together with owned eggs, while an owned egg is used instead of plant food only when no plant food remains. Egg feeding removes one egg per successful feeding turn, removes opponent eggs before owned eggs, and then resolves normal post-forage triggers.
 
 The forage amount is capped by hunger and available plants. Clawed adds two plants per copy and Social adds two food from the source per copy. Tusked triggers for every species belonging to either player, once per copy, when the last plant leaves the watering hole. Refilling can empty the watering hole again later in the round.
 

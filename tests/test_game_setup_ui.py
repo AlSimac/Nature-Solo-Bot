@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from src.nature_solo_bot.analysis import TraitCombinationStats
 from src.nature_solo_bot.cli.analyze_traits import run_analysis
 from src.nature_solo_bot.cli.game_setup_ui import (
     _DEFAULT_OUTPUT_FOLDER,
@@ -191,11 +192,24 @@ class GameSetupUiTest(unittest.TestCase):
                 "food_by_trait",
                 "trait_combinations",
                 "solo_species",
+                "trait_performance",
             )
+
+            def fake_parse_counts(options):
+                if options.trait_combinations:
+                    return {
+                        ("Fast",): TraitCombinationStats(
+                            species_rounds_present=2,
+                            times_extinct=0,
+                            total_food=4,
+                            total_population_at_start_of_feeding=3,
+                        )
+                    }
+                return {}
 
             with patch(
                 "src.nature_solo_bot.cli.analyze_traits._parse_counts",
-                return_value={},
+                side_effect=fake_parse_counts,
             ):
                 progress = []
                 reports = run_analysis(
@@ -213,11 +227,17 @@ class GameSetupUiTest(unittest.TestCase):
                     "trait_assignment_counts.csv",
                     "trait_food_by_round.csv",
                     "trait_combinations.csv",
+                    "trait_combinations_drop_one_comparisons.csv",
+                    "trait_combinations_removed_trait_averages.csv",
                     "solo_species_stats.csv",
+                    "trait_performance.csv",
                 ],
             )
             self.assertTrue(all(report.is_file() for report in reports))
-            self.assertEqual(progress, [(1, 4), (2, 4), (3, 4), (4, 4)])
+            self.assertEqual(
+                progress,
+                [(1, 5), (2, 5), (3, 5), (4, 5), (5, 5)],
+            )
 
 
 if __name__ == "__main__":
