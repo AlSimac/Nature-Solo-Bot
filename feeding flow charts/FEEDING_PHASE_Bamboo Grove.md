@@ -129,4 +129,4 @@ The forage amount is capped by hunger and food at the selected source. Social ad
 
 Stalking makes a species a hunter. It can bypass evasive traits when the prey is fully fed; otherwise Fast must still be matched, and Arboreal prey still require an Arboreal hunter. A hunter that eats prey with Horned loses population as shown in the shared hunt flow. Scavenging and Opportunistic resolve after a successful hunt as shown above.
 
-As in core Nature, candidates are ranked once per turn by projected gain and starvation removes one population using the same priority order. The Bamboo Grove forage projection also accounts for food-type availability, card decks, Territorial food, and module trait triggers.
+Candidates are ranked once per turn by projected gain and starvation removes one population using the same priority order. The Bamboo Grove forage projection also accounts for food-type availability, card decks, Territorial food, and module trait triggers.

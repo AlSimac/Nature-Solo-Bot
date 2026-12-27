@@ -6,7 +6,7 @@ The diagrams below document the solo engine's feeding behavior for Nature with S
 
 ### Mini-modules
 
-Spring adds eggs to the watering hole whenever a card is discarded to refill plant or bamboo food. Eggs are tracked separately for Rani and the player, and only an Opportunistic forager can eat one.
+Spring adds eggs to the watering hole whenever a card is discarded to refill plant food. Eggs are tracked separately for Rani and the player, and only an Opportunistic forager can eat one.
 
 ### Phase and turn flow
 
@@ -160,7 +160,7 @@ At the start of a feeding turn, if the player has an owned egg and no hungry Opp
 
 An eligible hungry Opportunistic forager eats 1 egg before ordinary candidates. Opponent eggs are always eligible before plant food. If the opponent has no eggs, owned eggs are eligible only when there is no plant food in the watering hole. Egg removal takes opponent eggs first and then owned eggs, up to 1 egg per egg-feeding action. After an egg is eaten, normal post-forage triggers resolve and that feeding turn ends.
 
-Whenever a card is discarded to refill the watering hole, Spring adds 1 egg for the active player in addition to the card's printed plant or bamboo food. Refilling a plant-foraging action can create or replenish plant food and an owned egg while the candidate order remains fixed.
+Whenever a card is discarded to refill the watering hole, Spring adds 1 egg for the active player in addition to the card's printed plant food. Refilling a plant-foraging action can create or replenish plant food and an owned egg while the candidate order remains fixed.
 
 The forage amount is capped by hunger and available plants. Clawed adds two plants per copy and Social adds two food from the source per copy. Tusked triggers for every species belonging to either player, once per copy, when the last plant leaves the watering hole. Refilling can empty the watering hole again later in the round.
 

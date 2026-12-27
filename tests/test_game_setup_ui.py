@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from openpyxl import load_workbook
 from src.nature_solo_bot.analysis import TraitCombinationStats
 from src.nature_solo_bot.cli.analyze_traits import run_analysis
 from src.nature_solo_bot.cli.game_setup_ui import (
@@ -184,8 +185,10 @@ class GameSetupUiTest(unittest.TestCase):
 
     def test_run_analysis_creates_each_selected_report(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
-            folder = Path(temporary_directory)
-            output_directory = folder / "analysis"
+            run_directory = Path(temporary_directory) / "Simulation_NAT_diff3_1"
+            folder = run_directory / "simulations"
+            folder.mkdir(parents=True)
+            output_directory = run_directory / "analysis"
             (folder / "gamelog_2_test.log").write_text("", encoding="utf-8")
             analyses = (
                 "trait_assignments",
@@ -224,16 +227,33 @@ class GameSetupUiTest(unittest.TestCase):
             self.assertEqual(
                 [report.name for report in reports],
                 [
-                    "trait_assignment_counts.csv",
-                    "trait_food_by_round.csv",
-                    "trait_combinations.csv",
-                    "trait_combinations_drop_one_comparisons.csv",
-                    "trait_combinations_removed_trait_averages.csv",
-                    "solo_species_stats.csv",
-                    "trait_performance.csv",
+                    "trait_assignment_counts.xlsx",
+                    "trait_food_by_round.xlsx",
+                    "trait_combinations.xlsx",
+                    "trait_combinations_drop_one_comparisons.xlsx",
+                    "trait_combinations_removed_trait_averages.xlsx",
+                    "trait_combinations_pair_averages.xlsx",
+                    "solo_species_stats.xlsx",
+                    "trait_performance.xlsx",
                 ],
             )
             self.assertTrue(all(report.is_file() for report in reports))
+            workbook = load_workbook(output_directory / "trait_combinations.xlsx")
+            worksheet = workbook.active
+            self.assertEqual(
+                worksheet["A1"].value,
+                "Trait Combinations (NAT_diff3)",
+            )
+            last_column = worksheet.cell(
+                row=2,
+                column=worksheet.max_column,
+            ).column_letter
+            self.assertEqual(
+                worksheet.auto_filter.ref,
+                f"A2:{last_column}{worksheet.max_row}",
+            )
+            self.assertEqual(worksheet.freeze_panes, "A3")
+            workbook.close()
             self.assertEqual(
                 progress,
                 [(1, 5), (2, 5), (3, 5), (4, 5), (5, 5)],

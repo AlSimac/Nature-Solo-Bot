@@ -39,8 +39,9 @@ configuration. The last chosen output folder is remembered for the next launch.
 
 The **Analysis** tab defaults to the most recently updated simulation run. You
 can also select a run folder (or its `simulations` subfolder), choose which
-reports to generate, and save the CSV reports under that run's `analysis`
-subfolder.
+reports to generate, and save Google Sheets-compatible XLSX reports under
+that run's `analysis` subfolder. Each workbook includes the run's trigram and
+difficulty code in its title and a filter across all report columns.
 
 Run this command from the repository root to simulate 1,000 games with the
 medium difficulty and no Promo cards. It writes one detailed `.log` file per
@@ -87,8 +88,8 @@ reported separately:
 .\.venv\Scripts\python.exe -m src.nature_solo_bot.cli.analyze_traits output\core\hardest
 ```
 
-Add `--output output\core\hardest\trait_assignment_counts.csv` to save the
-summary as CSV. Only successful trait assignments during adaptation are
+Add `--output output\core\hardest\trait_assignment_counts.xlsx` to save the
+summary as a spreadsheet. Only successful trait assignments during adaptation are
 counted; a trait appearing on a species board or triggering during feeding
 does not count as a new assignment.
 Game logs also record Bamboo Grove deck/discard counts, bamboo in the watering
@@ -98,7 +99,7 @@ To see, for every trait and round, how many species carried it and how much
 food those species ate on average, add `--food-by-trait`:
 
 ```powershell
-.\.venv\Scripts\python.exe -m src.nature_solo_bot.cli.analyze_traits output\core\hardest --food-by-trait --output output\core\hardest\trait_food_by_round.csv
+.\.venv\Scripts\python.exe -m src.nature_solo_bot.cli.analyze_traits output\core\hardest --food-by-trait --output output\core\hardest\trait_food_by_round.xlsx
 ```
 
 A species qualifies once per trait per round even if it has multiple copies.
@@ -110,13 +111,13 @@ average as zero-food observations.
 To aggregate exact trait combinations instead, run:
 
 ```powershell
-.\.venv\Scripts\python.exe -m src.nature_solo_bot.cli.analyze_traits output\core\hardest --trait-combinations --output output\core\hardest\trait_combinations.csv
+.\.venv\Scripts\python.exe -m src.nature_solo_bot.cli.analyze_traits output\core\hardest --trait-combinations --output output\core\hardest\trait_combinations.xlsx
 ```
 
 Each species-round with at least one trait contributes one observation for its
 exact trait combination, so the presence count is species-round appearances,
 not unique game-rounds. Duplicate copies are preserved (for example,
-`Fast + Fast` differs from `Fast`). The CSV reports species-round appearances,
+`Fast + Fast` differs from `Fast`). The spreadsheet reports species-round appearances,
 extinctions during feeding, total food by type, average food eaten per
 species-round, starting population at the start of feeding, and population
 lost by the end of feeding. Extinct species count as losing their full
@@ -124,16 +125,17 @@ starting population. Species with no traits are included under `No traits`.
 Game logs also report how many Avid Forager cards were present in the Nature
 deck, including the setup food card, to make Promo deck contents easy to
 verify.
-Generating `trait_combinations.csv` also generates
-`trait_combinations_drop_one_comparisons.csv` and
-`trait_combinations_removed_trait_averages.csv` beside it. The desktop
-Analysis tab does the same whenever **Trait combinations** is selected.
+Generating `trait_combinations.xlsx` also generates
+`trait_combinations_drop_one_comparisons.xlsx`,
+`trait_combinations_removed_trait_averages.xlsx`, and
+`trait_combinations_pair_averages.xlsx` beside it. The desktop Analysis tab
+does the same whenever **Trait combinations** is selected.
 
 To aggregate the same metrics by Solo species card instead of by trait
 combination, run:
 
 ```powershell
-.\.venv\Scripts\python.exe -m src.nature_solo_bot.cli.analyze_traits output\core\hardest --solo-species --output output\core\hardest\solo_species_stats.csv
+.\.venv\Scripts\python.exe -m src.nature_solo_bot.cli.analyze_traits output\core\hardest --solo-species --output output\core\hardest\solo_species_stats.xlsx
 ```
 
 Every species-round contributes one observation to its Solo species card's
@@ -144,7 +146,7 @@ species-round, starting population, and population lost by the end of feeding.
 To compare game stats by outcome (winning, losing, or tied player), run:
 
 ```powershell
-.\.venv\Scripts\python.exe -m src.nature_solo_bot.cli.analyze_traits output\core\hardest --winner-loser --output output\core\hardest\player_position_stats.csv
+.\.venv\Scripts\python.exe -m src.nature_solo_bot.cli.analyze_traits output\core\hardest --winner-loser --output output\core\hardest\player_position_stats.xlsx
 ```
 
 The columns aggregate stats for winning, losing, and tied players. The first
@@ -158,31 +160,32 @@ appear in the logs. The desktop report selection also offers this comparison.
 To compare trait and exact-combination performance, run:
 
 ```powershell
-.\.venv\Scripts\python.exe -m src.nature_solo_bot.cli.analyze_traits output\core\hardest --trait-performance --output output\core\hardest\trait_performance.csv
+.\.\.venv\Scripts\python.exe -m src.nature_solo_bot.cli.analyze_traits output\core\hardest --trait-performance --output output\core\hardest\trait_performance.xlsx
 ```
 
-The report includes win rate, final score margin, extinction rate, and food
+The spreadsheet includes win rate, final score margin, extinction rate, and food
 scored per starting population for individual traits and exact combinations.
 Win/loss/tie and score-margin observations count each player-game once when a
 trait or combination appears on that player's post-adaptation board in round
 one. Feeding and survival metrics aggregate species-rounds across the whole
-game. The CSV reports both sample units separately; win-rate is calculated
+game. The spreadsheet reports both sample units separately; win-rate is calculated
 over decisive exposed player-games, excluding ties, and is blank when there
 are no decisive samples. These are associations, not controlled estimates of
 a trait's causal effect. The desktop Analysis tab also offers **Trait
 performance**.
 
-To run the drop-one comparison directly on an existing combinations CSV
+To run the drop-one comparison directly on an existing combinations spreadsheet
 without re-parsing game logs, run:
 
 ```powershell
-.\.venv\Scripts\python.exe -m src.nature_solo_bot.cli.compare_trait_combinations output\core\hardest\analysis\trait_combinations.csv
+.\.venv\Scripts\python.exe -m src.nature_solo_bot.cli.compare_trait_combinations output\core\hardest\analysis\trait_combinations.xlsx
 ```
 
-This command writes `trait_combinations_drop_one_comparisons.csv` and
-`trait_combinations_removed_trait_averages.csv` beside the input by default;
-`--output` can select another path for the detailed comparison report. The
-detailed report writes one row per distinct one-trait removal. For example,
+This command writes `trait_combinations_drop_one_comparisons.xlsx`,
+`trait_combinations_removed_trait_averages.xlsx`, and
+`trait_combinations_pair_averages.xlsx` beside the input by default; `--output`
+can select another path for the detailed comparison report. The detailed
+report writes one row per distinct one-trait removal. For example,
 `Fast + Fast + Social` is compared with `Fast + Social` and `Fast + Fast`;
 duplicate copies that produce the same subset are compared only once. It
 reports the difference in average food per species-round, extinction rate,
@@ -190,9 +193,15 @@ and food per starting population, with both sample counts. Differences are
 the full combination's value minus the smaller combination's value. If a
 smaller combination is absent from the input CSV, its comparison row is
 marked `subset_missing` and its metrics are left blank. This uses aggregated
-CSV statistics, so the comparisons are descriptive and do not control for
+spreadsheet statistics, so the comparisons are descriptive and do not control for
 Solo species, round, or other game conditions.
 
 The removed-trait averages file has one row per removed trait, with comparison
 counts and the unweighted means of food-per-round, extinction-rate, and
 food-per-population differences. Blank comparison values are skipped.
+
+The pair averages file has one row for each observed two-trait subset,
+including repeated traits such as `Fast + Fast`. It averages the same three
+difference metrics over the larger combinations that become that pair when
+one trait is removed. Its `comparison_count` is the number of such observed
+comparisons; pairs without a larger combination in the input are omitted.

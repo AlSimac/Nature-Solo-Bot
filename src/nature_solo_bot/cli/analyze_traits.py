@@ -3,6 +3,7 @@
 import argparse
 import csv
 import io
+import tempfile
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import TypeAlias
@@ -15,6 +16,10 @@ from ..analysis import (
     TraitCombinationStats,
     TraitPerformanceStats,
     TraitRoundFoodStats,
+)
+from ..analysis.spreadsheet_export import (
+    analysis_report_title,
+    export_csv_as_spreadsheet,
 )
 from ..analysis.trait_combination_comparison import (
     write_trait_combination_comparison,
@@ -30,12 +35,12 @@ AnalysisCounts: TypeAlias = (
 )
 
 _ANALYSES = {
-    "trait_assignments": (None, "trait_assignment_counts.csv"),
-    "food_by_trait": ("food_by_trait", "trait_food_by_round.csv"),
-    "trait_combinations": ("trait_combinations", "trait_combinations.csv"),
-    "solo_species": ("solo_species", "solo_species_stats.csv"),
-    "trait_performance": ("trait_performance", "trait_performance.csv"),
-    "player_positions": ("player_positions", "player_position_stats.csv"),
+    "trait_assignments": (None, "trait_assignment_counts.xlsx"),
+    "food_by_trait": ("food_by_trait", "trait_food_by_round.xlsx"),
+    "trait_combinations": ("trait_combinations", "trait_combinations.xlsx"),
+    "solo_species": ("solo_species", "solo_species_stats.xlsx"),
+    "trait_performance": ("trait_performance", "trait_performance.xlsx"),
+    "player_positions": ("player_positions", "player_position_stats.xlsx"),
 }
 
 
@@ -570,7 +575,7 @@ def _parse_counts(options: argparse.Namespace) -> AnalysisCounts:
 
 
 # ELEPHANT_GRAVEYARD
-def _save_counts(options: argparse.Namespace, counts: AnalysisCounts) -> list[Path]:
+def _write_counts_csv(options: argparse.Namespace, counts: AnalysisCounts) -> list[Path]:
     if options.output is None:
         return []
 
@@ -625,6 +630,30 @@ def _save_counts(options: argparse.Namespace, counts: AnalysisCounts) -> list[Pa
     return output_paths
 
 
+def _save_counts(options: argparse.Namespace, counts: AnalysisCounts) -> list[Path]:
+    if options.output is None:
+        return []
+
+    spreadsheet_path = options.output.with_suffix(".xlsx")
+    spreadsheet_path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="nature-analysis-") as temporary_directory:
+        csv_options = argparse.Namespace(**vars(options))
+        csv_options.output = Path(temporary_directory) / f"{spreadsheet_path.stem}.csv"
+        csv_paths = _write_counts_csv(csv_options, counts)
+
+        spreadsheet_paths = []
+        for csv_path in csv_paths:
+            target_path = spreadsheet_path.parent / f"{csv_path.stem}.xlsx"
+            title = analysis_report_title(
+                csv_path.stem.replace("_", " ").title(),
+                options.log_directory,
+            )
+            spreadsheet_paths.append(
+                export_csv_as_spreadsheet(csv_path, target_path, title=title)
+            )
+    return spreadsheet_paths
+
+
 # ELEPHANT_GRAVEYARD
 def _display_counts(options: argparse.Namespace, counts: AnalysisCounts) -> None:
     if getattr(options, "trait_performance", False):
@@ -668,7 +697,7 @@ def run_analysis(
     analyses: Sequence[str],
     progress_callback: Callable[[int, int], None] | None = None,
 ) -> list[Path]:
-    """Run selected reports and return the paths of their CSV files."""
+    """Run selected reports and return the paths of their spreadsheets."""
     if not analyses:
         raise ValueError("Select at least one analysis.")
 
@@ -711,7 +740,7 @@ def main() -> int:
     parser.add_argument(
         "--output",
         type=Path,
-        help="also save the summary as a CSV file",
+        help="also save the summary as an XLSX spreadsheet",
     )
     analysis_group = parser.add_mutually_exclusive_group()
     analysis_group.add_argument(
@@ -754,7 +783,7 @@ def main() -> int:
     _display_counts(options, counts)
 
     for output_path in output_paths:
-        print(f"CSV saved to {output_path}")
+        print(f"Spreadsheet saved to {output_path}")
     return 0
 
 

@@ -244,22 +244,30 @@ def _comparison_numeric_values(
 def write_trait_combination_comparison(
     input_csv: Path,
     output_csv: Path,
-) -> tuple[Path, Path]:
-    """Write comparison details and averages grouped by removed trait."""
+) -> tuple[Path, Path, Path]:
+    """Write detailed comparisons and summaries grouped by removed trait and pair."""
     summary_csv = input_csv.with_name(
         f"{input_csv.stem}_removed_trait_averages.csv"
     )
-    output_paths = (output_csv.resolve(), summary_csv.resolve())
+    pair_averages_csv = input_csv.with_name(
+        f"{input_csv.stem}_pair_averages.csv"
+    )
+    output_paths = (
+        output_csv.resolve(),
+        summary_csv.resolve(),
+        pair_averages_csv.resolve(),
+    )
     if input_csv.resolve() in output_paths:
         raise ValueError("Output CSVs must be different from the input CSV.")
-    if output_paths[0] == output_paths[1]:
-        raise ValueError("The comparison and averages CSV paths must be different.")
+    if len(set(output_paths)) != len(output_paths):
+        raise ValueError("Output CSV paths must be different from each other.")
 
     records = read_trait_combinations(input_csv)
     comparisons = compare_trait_combinations(records)
     _write_comparison_details(comparisons, output_csv)
     _write_removed_trait_averages(comparisons, summary_csv)
-    return output_csv, summary_csv
+    _write_pair_averages(comparisons, pair_averages_csv)
+    return output_csv, summary_csv, pair_averages_csv
 
 
 def _write_comparison_details(
@@ -380,6 +388,51 @@ def _write_removed_trait_averages(
                     len(trait_comparisons),
                     sum(comparison.subset is not None for comparison in trait_comparisons),
                     sum(comparison.subset is None for comparison in trait_comparisons),
+                    *(
+                        _format_summary_metric(metric, means.get(metric))
+                        for metric in _SUMMARY_METRICS
+                    ),
+                )
+            )
+
+
+def _write_pair_averages(
+    comparisons: list[TraitCombinationComparison],
+    output_csv: Path,
+) -> None:
+    grouped: defaultdict[tuple[str, ...], list[TraitCombinationComparison]] = (
+        defaultdict(list)
+    )
+    for comparison in comparisons:
+        if comparison.subset is not None and len(comparison.subset.traits) == 2:
+            grouped[comparison.subset.traits].append(comparison)
+
+    output_csv.parent.mkdir(parents=True, exist_ok=True)
+    with output_csv.open("w", encoding="utf-8", newline="") as output_file:
+        writer = csv.writer(output_file)
+        writer.writerow(
+            (
+                "trait_pair",
+                "comparison_count",
+                "mean_average_food_difference",
+                "mean_extinction_rate_difference",
+                "mean_food_per_starting_population_difference",
+            )
+        )
+        for pair, pair_comparisons in sorted(grouped.items()):
+            metric_values: defaultdict[str, list[float]] = defaultdict(list)
+            for comparison in pair_comparisons:
+                for metric, value in _comparison_numeric_values(comparison).items():
+                    if value is not None and metric in _SUMMARY_METRICS:
+                        metric_values[metric].append(value)
+            means = {
+                metric: sum(values) / len(values) if values else None
+                for metric, values in metric_values.items()
+            }
+            writer.writerow(
+                (
+                    _format_combination(pair),
+                    len(pair_comparisons),
                     *(
                         _format_summary_metric(metric, means.get(metric))
                         for metric in _SUMMARY_METRICS

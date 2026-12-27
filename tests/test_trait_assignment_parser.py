@@ -1,12 +1,47 @@
 """Tests for counting trait assignments in game logs."""
 
-import csv
 import tempfile
 import unittest
 from pathlib import Path
 
+from openpyxl import load_workbook
 from src.nature_solo_bot.analysis import TraitAssignmentParser
 from src.nature_solo_bot.cli.analyze_traits import run_analysis
+
+_COMPARISON_REPORTS = {
+    "trait_combinations_drop_one_comparisons.xlsx",
+    "trait_combinations_removed_trait_averages.xlsx",
+    "trait_combinations_pair_averages.xlsx",
+}
+
+
+def _read_spreadsheet_rows(report_path):
+    workbook = load_workbook(report_path, data_only=True)
+    try:
+        worksheet = workbook.active
+        rows = []
+        for row in worksheet.iter_rows(min_row=2):
+            if all(cell.value is None for cell in row):
+                continue
+            values = []
+            for cell in row:
+                value = cell.value
+                if value is None:
+                    values.append("")
+                elif isinstance(value, float) and cell.number_format.endswith("%"):
+                    values.append(f"{value:.2%}")
+                elif isinstance(value, float):
+                    values.append(f"{value:.2f}")
+                else:
+                    values.append(str(value))
+            rows.append(values)
+        return rows
+    finally:
+        workbook.close()
+
+
+def _data_reports(reports):
+    return [report for report in reports if report.name not in _COMPARISON_REPORTS]
 
 
 class TraitAssignmentParserTest(unittest.TestCase):
@@ -51,8 +86,7 @@ class TraitAssignmentParserTest(unittest.TestCase):
                 root / "reports",
                 ("player_positions",),
             )[0]
-            with report_path.open(encoding="utf-8", newline="") as report_file:
-                report_rows = list(csv.reader(report_file))
+            report_rows = _read_spreadsheet_rows(report_path)
 
         self.assertTrue(parser.includes_spring)
         self.assertEqual(stats["winning_player"].eggs_eaten, 2)
@@ -117,8 +151,7 @@ class TraitAssignmentParserTest(unittest.TestCase):
                 root / "reports",
                 ("player_positions",),
             )[0]
-            with report_path.open(encoding="utf-8", newline="") as report_file:
-                report_rows = list(csv.reader(report_file))
+            report_rows = _read_spreadsheet_rows(report_path)
 
         winner = stats["winning_player"]
         loser = stats["losing_player"]
@@ -640,8 +673,8 @@ class TraitAssignmentParserTest(unittest.TestCase):
                 root / "reports",
                 ("trait_performance",),
             )[0]
-            with report_path.open(encoding="utf-8", newline="") as report_file:
-                report_rows = list(csv.DictReader(report_file))
+            rows = _read_spreadsheet_rows(report_path)
+            report_rows = [dict(zip(rows[0], row)) for row in rows[1:]]
 
         fast = stats[("trait", ("Fast",))]
         self.assertEqual((fast.exposed_player_games, fast.wins, fast.losses), (2, 1, 1))
@@ -791,48 +824,28 @@ class TraitAssignmentParserTest(unittest.TestCase):
             )
 
             eg_rows = []
-            for report in eg_reports:
-                if report.name in {
-                    "trait_combinations_drop_one_comparisons.csv",
-                    "trait_combinations_removed_trait_averages.csv",
-                }:
-                    continue
-                with report.open(encoding="utf-8", newline="") as report_file:
-                    eg_rows.append(list(csv.reader(report_file)))
+            for report in _data_reports(eg_reports):
+                eg_rows.append(_read_spreadsheet_rows(report))
             core_headers = []
-            for report in core_reports:
-                if report.name in {
-                    "trait_combinations_drop_one_comparisons.csv",
-                    "trait_combinations_removed_trait_averages.csv",
-                }:
-                    continue
-                with report.open(encoding="utf-8", newline="") as report_file:
-                    core_headers.append(next(csv.reader(report_file)))
+            for report in _data_reports(core_reports):
+                core_headers.append(_read_spreadsheet_rows(report)[0])
             bamboo_headers = []
-            for report in bamboo_reports:
-                if report.name in {
-                    "trait_combinations_drop_one_comparisons.csv",
-                    "trait_combinations_removed_trait_averages.csv",
-                }:
-                    continue
-                with report.open(encoding="utf-8", newline="") as report_file:
-                    bamboo_headers.append(next(csv.reader(report_file)))
+            for report in _data_reports(bamboo_reports):
+                bamboo_headers.append(_read_spreadsheet_rows(report)[0])
             spring_reports_rows = []
-            for report in spring_reports:
-                if report.name in {
-                    "trait_combinations_drop_one_comparisons.csv",
-                    "trait_combinations_removed_trait_averages.csv",
-                }:
-                    continue
-                with report.open(encoding="utf-8", newline="") as report_file:
-                    spring_reports_rows.append(list(csv.reader(report_file)))
+            for report in _data_reports(spring_reports):
+                spring_reports_rows.append(_read_spreadsheet_rows(report))
 
         self.assertIn(
-            "trait_combinations_drop_one_comparisons.csv",
+            "trait_combinations_drop_one_comparisons.xlsx",
             {report.name for report in eg_reports},
         )
         self.assertIn(
-            "trait_combinations_removed_trait_averages.csv",
+            "trait_combinations_removed_trait_averages.xlsx",
+            {report.name for report in eg_reports},
+        )
+        self.assertIn(
+            "trait_combinations_pair_averages.xlsx",
             {report.name for report in eg_reports},
         )
         for rows in eg_rows:
