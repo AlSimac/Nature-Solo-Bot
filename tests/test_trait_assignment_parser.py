@@ -8,12 +8,6 @@ from openpyxl import load_workbook
 from src.nature_solo_bot.analysis import TraitAssignmentParser
 from src.nature_solo_bot.cli.analyze_traits import run_analysis
 
-_COMPARISON_REPORTS = {
-    "trait_combinations_drop_one_comparisons.xlsx",
-    "trait_combinations_removed_trait_averages.xlsx",
-    "trait_combinations_pair_averages.xlsx",
-}
-
 
 def _read_spreadsheet_rows(report_path):
     workbook = load_workbook(report_path, data_only=True)
@@ -28,10 +22,19 @@ def _read_spreadsheet_rows(report_path):
                 value = cell.value
                 if value is None:
                     values.append("")
-                elif isinstance(value, float) and cell.number_format.endswith("%"):
-                    values.append(f"{value:.2%}")
                 elif isinstance(value, float):
-                    values.append(f"{value:.2f}")
+                    number_format = cell.number_format
+                    decimals = (
+                        len(number_format.partition(".")[2].rstrip("%"))
+                        if "." in number_format
+                        else 0
+                    )
+                    formatted = f"{value * (100 if number_format.endswith('%') else 1):.{decimals}f}"
+                    if "#" in number_format:
+                        formatted = formatted.rstrip("0").rstrip(".")
+                    if number_format.endswith("%"):
+                        formatted += "%"
+                    values.append(formatted)
                 else:
                     values.append(str(value))
             rows.append(values)
@@ -40,13 +43,9 @@ def _read_spreadsheet_rows(report_path):
         workbook.close()
 
 
-def _data_reports(reports):
-    return [report for report in reports if report.name not in _COMPARISON_REPORTS]
-
-
 class TraitAssignmentParserTest(unittest.TestCase):
     # SPRING
-    def test_player_position_report_includes_eggs_eaten_for_spring_games(self):
+    def test_player_position_report_includes_scored_eggs_for_spring_games(self):
         log_lines = (
             "FULL GAME SETUP",
             "Minimodules: Spring",
@@ -90,7 +89,7 @@ class TraitAssignmentParserTest(unittest.TestCase):
 
         self.assertTrue(parser.includes_spring)
         self.assertEqual(stats["winning_player"].eggs_eaten, 2)
-        self.assertIn(["Eggs eaten", "2", "0", "0"], report_rows)
+        self.assertIn(["Eggs scored", "2", "0", "0"], report_rows)
 
     # ELEPHANT_GRAVEYARD
     def test_player_position_report_aggregates_game_and_species_stats(self):
@@ -175,7 +174,10 @@ class TraitAssignmentParserTest(unittest.TestCase):
         )
         self.assertEqual(report_rows[1], ["First player", "0", "1", "1"])
         self.assertEqual(report_rows[2], ["Second player", "1", "0", "1"])
-        self.assertIn(["Food from Elephant Graveyard", "1", "0", "1"], report_rows)
+        self.assertIn(
+            ["Food scored from Elephant Graveyard", "1", "0", "1"],
+            report_rows,
+        )
         self.assertIn(["Bamboo scored", "0", "2", "2"], report_rows)
 
     def test_counts_assignments_by_winner_and_loser_recursively(self):
@@ -573,6 +575,44 @@ class TraitAssignmentParserTest(unittest.TestCase):
         self.assertEqual(by_trait["Fast"][1].total_bamboo_food, 0)
         self.assertEqual(by_trait["Fast"][2].total_bamboo_food, 3)
 
+    def test_monophagous_fallback_excludes_unscored_spring_eggs(self):
+        log_lines = (
+            "FULL GAME SETUP",
+            "Modules: bamboo_grove",
+            "Minimodules: Spring",
+            "ROUND 1 - ADAPTATION",
+            "Species at the end of adaptation:",
+            "Rani: hand=[]",
+            "  S1 Evader (tree=PINK, size=1, population=3, traits=[Monophagous])",
+            "ROUND 1 - FEEDING",
+            "  Rani: S1 Evader ate 4 food (1 plant, 1 meat, 1 bamboo, 1 egg); "
+            "population 3 to 2",
+            "Watering hole after feeding: 0 plant, 0 bamboo",
+            "ROUND 1 - SCORING",
+            "    S1 bamboo food: 1 scored",
+        )
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            log_path = Path(temporary_directory) / "gamelog_1_monophagous.log"
+            log_path.write_text("\n".join(log_lines), encoding="utf-8")
+
+            stats = TraitAssignmentParser().parse_trait_combinations(
+                temporary_directory
+            )[("Monophagous",)]
+
+        self.assertEqual(stats.total_food, 1)
+        self.assertEqual(stats.total_bamboo_food, 1)
+        self.assertEqual(stats.eggs_eaten, 0)
+
+    def test_elephant_graveyard_food_is_capped_by_scored_meat(self):
+        food = TraitAssignmentParser._read_food_totals(
+            ["  Rani turn: S1 ate 2 meat food (Elephant Graveyard)"],
+            ["    S1 scored food: 0 plant, 1 meat, 0 bamboo"],
+        )["S1"]
+
+        self.assertEqual(food.total, 1)
+        self.assertEqual(food.meat, 1)
+        self.assertEqual(food.elephant_graveyard, 1)
+
     def test_trait_performance_uses_round_one_exposure_and_all_feeding_rounds(self):
         games = (
             (
@@ -694,8 +734,8 @@ class TraitAssignmentParserTest(unittest.TestCase):
             for row in report_rows
             if row["category"] == "trait" and row["trait_or_combination"] == "Fast"
         )
-        self.assertEqual(fast_row["win_rate_decisive_games"], "50.00%")
-        self.assertEqual(fast_row["food_per_starting_population"], "0.50")
+        self.assertEqual(fast_row["win_rate_decisive_games"], "50%")
+        self.assertEqual(fast_row["food_per_starting_population"], "0.5")
         tied_row = next(
             row
             for row in report_rows
@@ -824,37 +864,39 @@ class TraitAssignmentParserTest(unittest.TestCase):
             )
 
             eg_rows = []
-            for report in _data_reports(eg_reports):
+            for report in eg_reports:
                 eg_rows.append(_read_spreadsheet_rows(report))
             core_headers = []
-            for report in _data_reports(core_reports):
+            for report in core_reports:
                 core_headers.append(_read_spreadsheet_rows(report)[0])
             bamboo_headers = []
-            for report in _data_reports(bamboo_reports):
+            for report in bamboo_reports:
                 bamboo_headers.append(_read_spreadsheet_rows(report)[0])
             spring_reports_rows = []
-            for report in _data_reports(spring_reports):
+            for report in spring_reports:
                 spring_reports_rows.append(_read_spreadsheet_rows(report))
 
-        self.assertIn(
-            "trait_combinations_drop_one_comparisons.xlsx",
-            {report.name for report in eg_reports},
-        )
-        self.assertIn(
-            "trait_combinations_removed_trait_averages.xlsx",
-            {report.name for report in eg_reports},
-        )
-        self.assertIn(
-            "trait_combinations_pair_averages.xlsx",
-            {report.name for report in eg_reports},
-        )
+            combination_workbook = next(
+                report for report in eg_reports if report.name == "trait_combinations.xlsx"
+            )
+            workbook = load_workbook(combination_workbook, read_only=True)
+            self.assertEqual(
+                set(workbook.sheetnames),
+                {
+                    "Trait Combinations",
+                    "Drop One Comparisons",
+                    "Removed Trait Averages",
+                    "Pair Averages",
+                },
+            )
+            workbook.close()
         for rows in eg_rows:
-            self.assertEqual(rows[0][-1], "food_eaten_from_eg")
+            self.assertEqual(rows[0][-1], "food_scored_from_eg")
             self.assertNotIn("bamboo_food", rows[0])
             self.assertEqual(rows[1][-1], "1")
         self.assertTrue(
             all(
-                "food_eaten_from_eg" not in header
+                "food_scored_from_eg" not in header
                 and "bamboo_food" not in header
                 for header in core_headers
             )
@@ -863,10 +905,10 @@ class TraitAssignmentParserTest(unittest.TestCase):
             all("bamboo_food" in header for header in bamboo_headers)
         )
         for rows in spring_reports_rows:
-            egg_column = rows[0].index("eggs_eaten")
+            egg_column = rows[0].index("eggs_scored")
             self.assertEqual(rows[1][egg_column], "2")
-        self.assertTrue(all("eggs_eaten" not in header for header in core_headers))
-        self.assertTrue(all("eggs_eaten" not in header for header in bamboo_headers))
+        self.assertTrue(all("eggs_scored" not in header for header in core_headers))
+        self.assertTrue(all("eggs_scored" not in header for header in bamboo_headers))
 
 
 if __name__ == "__main__":

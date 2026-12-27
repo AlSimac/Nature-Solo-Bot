@@ -2,9 +2,10 @@
 
 import csv
 import re
+from collections.abc import Sequence
 from pathlib import Path
 
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
@@ -12,6 +13,8 @@ _RUN_FOLDER = re.compile(
     r"^Simulation_(?P<modules>.+?)(?:_promos)?_?diff(?P<difficulty>\d+)_\d+$",
     re.IGNORECASE,
 )
+_DECIMAL_FORMAT = "0.###"
+_PERCENT_FORMAT = "0.###%"
 
 
 def analysis_report_title(report_name: str, context_path: Path) -> str:
@@ -29,18 +32,14 @@ def _spreadsheet_value(value: str) -> tuple[int | float | str | None, str | None
         return None, None
     if value.endswith("%"):
         try:
-            precision = len(value[:-1].partition(".")[2])
-            number_format = "0" if precision == 0 else f"0.{'0' * precision}"
-            return float(value[:-1]) / 100, f"{number_format}%"
+            return float(value[:-1]) / 100, _PERCENT_FORMAT
         except ValueError:
             return value, None
     try:
         return int(value), None
     except ValueError:
         try:
-            number_format = None
-            if "." in value:
-                number_format = f"0.{'0' * len(value.rpartition('.')[2])}"
+            number_format = _DECIMAL_FORMAT if "." in value else None
             return float(value), number_format
         except ValueError:
             return value, None
@@ -52,12 +51,46 @@ def export_csv_as_spreadsheet(
     *,
     title: str,
 ) -> Path:
-    """Write CSV rows to a formatted spreadsheet with a filter on every column."""
-    workbook = Workbook()
-    worksheet = workbook.active
-    worksheet.title = re.sub(r"[\\/*?:\[\]]", " ", title)[:31] or "Analysis"
-    worksheet.freeze_panes = "A3"
+    """Write one CSV report to a formatted spreadsheet."""
+    return export_csv_reports_as_spreadsheet(
+        ((csv_path, title),),
+        spreadsheet_path,
+    )
 
+
+def export_csv_reports_as_spreadsheet(
+    reports: Sequence[tuple[Path, str]],
+    spreadsheet_path: Path,
+    *,
+    source_workbook: Path | None = None,
+) -> Path:
+    """Write reports to separate worksheets, preserving an optional source workbook."""
+    if source_workbook is not None and source_workbook.exists():
+        workbook = load_workbook(source_workbook)
+    else:
+        workbook = Workbook()
+    used_titles = set(workbook.sheetnames)
+    if len(workbook.sheetnames) == 1 and workbook.sheetnames[0] == "Sheet":
+        workbook.remove(workbook["Sheet"])
+
+    for csv_path, title in reports:
+        sheet_label = title.partition(" (")[0]
+        sheet_label = re.sub(r"^Trait Combinations\s+", "", sheet_label)
+        worksheet_title = re.sub(r"[\\/*?:\[\]]", " ", sheet_label)[:31] or "Analysis"
+        if worksheet_title in used_titles:
+            workbook.remove(workbook[worksheet_title])
+            used_titles.remove(worksheet_title)
+        worksheet = workbook.create_sheet(worksheet_title)
+        used_titles.add(worksheet_title)
+        _write_report_worksheet(worksheet, csv_path, title)
+
+    spreadsheet_path.parent.mkdir(parents=True, exist_ok=True)
+    workbook.save(spreadsheet_path)
+    return spreadsheet_path
+
+
+def _write_report_worksheet(worksheet, csv_path: Path, title: str) -> None:
+    worksheet.freeze_panes = "A3"
     with csv_path.open(encoding="utf-8-sig", newline="") as input_file:
         reader = csv.reader(input_file)
         headers = next(reader, None)
@@ -106,7 +139,3 @@ def export_csv_as_spreadsheet(
                 max(len(header), longest_value) + 2,
                 45,
             )
-
-    spreadsheet_path.parent.mkdir(parents=True, exist_ok=True)
-    workbook.save(spreadsheet_path)
-    return spreadsheet_path

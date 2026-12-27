@@ -59,7 +59,7 @@ class TraitAssignmentCounts:
 
 @dataclass(slots=True)
 class TraitRoundFoodStats:
-    """Species count and cumulative food types for one trait in one round."""
+    """Species count and cumulative scored food types for one trait per round."""
 
     species_count: int = 0
     total_food: int = 0
@@ -73,7 +73,7 @@ class TraitRoundFoodStats:
 
     @property
     def average_food(self) -> float:
-        """Average food eaten per species carrying the trait that round."""
+        """Average food scored per species carrying the trait that round."""
         if self.species_count == 0:
             return 0.0
         return self.total_food / self.species_count
@@ -81,7 +81,7 @@ class TraitRoundFoodStats:
 
 @dataclass(slots=True)
 class TraitCombinationStats:
-    """Round, feeding, extinction, and population totals for one combination."""
+    """Round, scored-food, extinction, and population totals for one combination."""
 
     species_rounds_present: int = 0
     times_extinct: int = 0
@@ -98,7 +98,7 @@ class TraitCombinationStats:
 
     @property
     def average_food_per_round(self) -> float:
-        """Average food eaten by a species carrying this combination per round."""
+        """Average food scored by a species carrying this combination per round."""
         if self.species_rounds_present == 0:
             return 0.0
         return self.total_food / self.species_rounds_present
@@ -166,7 +166,7 @@ class TraitPerformanceStats:
 
 @dataclass(slots=True)
 class SoloSpeciesStats:
-    """Round, feeding, extinction, and population totals for one Solo species."""
+    """Round, scored-food, extinction, and population totals for one Solo species."""
 
     species_rounds_present: int = 0
     times_extinct: int = 0
@@ -183,7 +183,7 @@ class SoloSpeciesStats:
 
     @property
     def average_food_per_round(self) -> float:
-        """Average food eaten by a species per round it was present."""
+        """Average food scored by a species per round it was present."""
         if self.species_rounds_present == 0:
             return 0.0
         return self.total_food / self.species_rounds_present
@@ -1012,19 +1012,41 @@ class TraitAssignmentParser:
         )
         if exact_scores:
             for species_id, species_food in food_by_species.items():
-                exact_scores.setdefault(species_id, _FoodTotals()).elephant_graveyard = (
-                    species_food.elephant_graveyard
+                scored_food = exact_scores.setdefault(species_id, _FoodTotals())
+                scored_food.elephant_graveyard = min(
+                    species_food.elephant_graveyard,
+                    scored_food.meat,
                 )
             return defaultdict(_FoodTotals, exact_scores)
+        TraitAssignmentParser._apply_scoring_fallback(
+            food_by_species,
+            stored_bamboo,
+            discarded_bamboo,
+            traits_by_species or {},
+        )
+        return food_by_species
+
+    @staticmethod
+    def _apply_scoring_fallback(
+        food_by_species: defaultdict[str, _FoodTotals],
+        stored_bamboo: dict[str, int],
+        discarded_bamboo: set[str],
+        traits_by_species: dict[str, set[str]],
+    ) -> None:
         for species_id in discarded_bamboo:
             food_by_species[species_id].bamboo = 0
         for species_id, amount in stored_bamboo.items():
             food_by_species[species_id].bamboo += amount
-        for species_id, trait_names in (traits_by_species or {}).items():
+        for species_id, trait_names in traits_by_species.items():
             if "Monophagous" in trait_names:
                 food_by_species[species_id].plant = 0
                 food_by_species[species_id].meat = 0
-        return food_by_species
+                food_by_species[species_id].egg = 0
+        for species_food in food_by_species.values():
+            species_food.elephant_graveyard = min(
+                species_food.elephant_graveyard,
+                species_food.meat,
+            )
 
     # ELEPHANT_GRAVEYARD
     @staticmethod

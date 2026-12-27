@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from openpyxl import load_workbook
+from openpyxl import Workbook, load_workbook
 from src.nature_solo_bot.analysis import TraitCombinationStats
 from src.nature_solo_bot.cli.analyze_traits import run_analysis
 from src.nature_solo_bot.cli.game_setup_ui import (
@@ -189,6 +189,12 @@ class GameSetupUiTest(unittest.TestCase):
             folder = run_directory / "simulations"
             folder.mkdir(parents=True)
             output_directory = run_directory / "analysis"
+            output_directory.mkdir()
+            old_workbook = Workbook()
+            old_workbook.active.title = "Trait Combinations (NAT_diff3)"
+            old_workbook.create_sheet("Trait Combinations")
+            old_workbook.save(output_directory / "trait_combinations.xlsx")
+            old_workbook.close()
             (folder / "gamelog_2_test.log").write_text("", encoding="utf-8")
             analyses = (
                 "trait_assignments",
@@ -230,9 +236,6 @@ class GameSetupUiTest(unittest.TestCase):
                     "trait_assignment_counts.xlsx",
                     "trait_food_by_round.xlsx",
                     "trait_combinations.xlsx",
-                    "trait_combinations_drop_one_comparisons.xlsx",
-                    "trait_combinations_removed_trait_averages.xlsx",
-                    "trait_combinations_pair_averages.xlsx",
                     "solo_species_stats.xlsx",
                     "trait_performance.xlsx",
                 ],
@@ -253,6 +256,18 @@ class GameSetupUiTest(unittest.TestCase):
                 f"A2:{last_column}{worksheet.max_row}",
             )
             self.assertEqual(worksheet.freeze_panes, "A3")
+            workbook.close()
+            workbook = load_workbook(output_directory / "trait_combinations.xlsx")
+            self.assertEqual(len(workbook.worksheets), 4)
+            self.assertTrue(
+                any("Drop One Comparisons" in sheet.title for sheet in workbook.worksheets)
+            )
+            self.assertTrue(
+                any("Removed Trait Averages" in sheet.title for sheet in workbook.worksheets)
+            )
+            self.assertTrue(
+                any("Pair Averages" in sheet.title for sheet in workbook.worksheets)
+            )
             workbook.close()
             self.assertEqual(
                 progress,

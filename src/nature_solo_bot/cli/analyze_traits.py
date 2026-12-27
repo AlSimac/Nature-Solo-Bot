@@ -19,7 +19,7 @@ from ..analysis import (
 )
 from ..analysis.spreadsheet_export import (
     analysis_report_title,
-    export_csv_as_spreadsheet,
+    export_csv_reports_as_spreadsheet,
 )
 from ..analysis.trait_combination_comparison import (
     write_trait_combination_comparison,
@@ -78,11 +78,11 @@ def _write_food_csv(
         header.append("bamboo_food")
     # SPRING
     if includes_spring:
-        header.append("eggs_eaten")
+        header.append("eggs_scored")
     header.append("average_food")
     # ELEPHANT_GRAVEYARD
     if includes_elephant_graveyard:
-        header.append("food_eaten_from_eg")
+        header.append("food_scored_from_eg")
     writer.writerow(header)
     for trait, rounds in counts.items():
         for round_number, stats in rounds.items():
@@ -128,7 +128,7 @@ def _write_combination_csv(
         header.append("bamboo_food")
     # SPRING
     if includes_spring:
-        header.append("eggs_eaten")
+        header.append("eggs_scored")
     header.extend(
         (
             "average_food_per_species_round",
@@ -139,7 +139,7 @@ def _write_combination_csv(
     )
     # ELEPHANT_GRAVEYARD
     if includes_elephant_graveyard:
-        header.append("food_eaten_from_eg")
+        header.append("food_scored_from_eg")
     writer.writerow(header)
     for combination, stats in counts.items():
         combination_name = "No traits" if not combination else " + ".join(combination)
@@ -193,7 +193,7 @@ def _write_solo_species_csv(
         header.append("bamboo_food")
     # SPRING
     if includes_spring:
-        header.append("eggs_eaten")
+        header.append("eggs_scored")
     header.extend(
         (
             "average_food_per_species_round",
@@ -204,7 +204,7 @@ def _write_solo_species_csv(
     )
     # ELEPHANT_GRAVEYARD
     if includes_elephant_graveyard:
-        header.append("food_eaten_from_eg")
+        header.append("food_scored_from_eg")
     writer.writerow(header)
     for solo_species, stats in counts.items():
         row = [
@@ -351,7 +351,7 @@ def _write_player_position_csv(
     if includes_elephant_graveyard:
         rows.append(
             (
-                "Food from Elephant Graveyard",
+                "Food scored from Elephant Graveyard",
                 winner.elephant_graveyard_food,
                 loser.elephant_graveyard_food,
                 tied.elephant_graveyard_food,
@@ -364,7 +364,7 @@ def _write_player_position_csv(
     # SPRING
     if includes_spring:
         rows.append(
-            ("Eggs eaten", winner.eggs_eaten, loser.eggs_eaten, tied.eggs_eaten)
+            ("Eggs scored", winner.eggs_eaten, loser.eggs_eaten, tied.eggs_eaten)
         )
     writer.writerow(("metric", "winning_player", "losing_player", "tied_player"))
     writer.writerows(rows)
@@ -409,11 +409,11 @@ def _print_food_counts(
         header += " | Bamboo food"
     # SPRING
     if includes_spring:
-        header += " | Eggs eaten"
+        header += " | Eggs scored"
     header += " | Average food"
     # ELEPHANT_GRAVEYARD
     if includes_elephant_graveyard:
-        header += " | Food eaten from the EG"
+        header += " | Food scored from the EG"
     print(header)
     for trait, rounds in counts.items():
         for round_number, stats in rounds.items():
@@ -450,11 +450,11 @@ def _print_combination_counts(
         header += " | Bamboo food"
     # SPRING
     if includes_spring:
-        header += " | Eggs eaten"
+        header += " | Eggs scored"
     header += " | Average food/species-round | Starting population | Population lost"
     # ELEPHANT_GRAVEYARD
     if includes_elephant_graveyard:
-        header += " | Food eaten from the EG"
+        header += " | Food scored from the EG"
     print(header)
     for combination, stats in counts.items():
         combination_name = "No traits" if not combination else " + ".join(combination)
@@ -496,11 +496,11 @@ def _print_solo_species_counts(
         header += " | Bamboo food"
     # SPRING
     if includes_spring:
-        header += " | Eggs eaten"
+        header += " | Eggs scored"
     header += " | Average food/species-round | Starting population | Population lost"
     # ELEPHANT_GRAVEYARD
     if includes_elephant_graveyard:
-        header += " | Food eaten from the EG"
+        header += " | Food scored from the EG"
     print(header)
     for solo_species, stats in counts.items():
         row = (
@@ -641,17 +641,18 @@ def _save_counts(options: argparse.Namespace, counts: AnalysisCounts) -> list[Pa
         csv_options.output = Path(temporary_directory) / f"{spreadsheet_path.stem}.csv"
         csv_paths = _write_counts_csv(csv_options, counts)
 
-        spreadsheet_paths = []
-        for csv_path in csv_paths:
-            target_path = spreadsheet_path.parent / f"{csv_path.stem}.xlsx"
-            title = analysis_report_title(
-                csv_path.stem.replace("_", " ").title(),
-                options.log_directory,
+        reports = [
+            (
+                csv_path,
+                analysis_report_title(
+                    csv_path.stem.replace("_", " ").title(),
+                    options.log_directory,
+                ),
             )
-            spreadsheet_paths.append(
-                export_csv_as_spreadsheet(csv_path, target_path, title=title)
-            )
-    return spreadsheet_paths
+            for csv_path in csv_paths
+        ]
+        export_csv_reports_as_spreadsheet(reports, spreadsheet_path)
+    return [spreadsheet_path]
 
 
 # ELEPHANT_GRAVEYARD

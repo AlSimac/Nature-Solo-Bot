@@ -41,7 +41,9 @@ The **Analysis** tab defaults to the most recently updated simulation run. You
 can also select a run folder (or its `simulations` subfolder), choose which
 reports to generate, and save Google Sheets-compatible XLSX reports under
 that run's `analysis` subfolder. Each workbook includes the run's trigram and
-difficulty code in its title and a filter across all report columns.
+difficulty code in its title and a filter across all report columns. Numeric
+values display at most three decimal places; the decimal separator follows the
+spreadsheet locale (choose a comma-decimal locale for comma separators).
 
 Run this command from the repository root to simulate 1,000 games with the
 medium difficulty and no Promo cards. It writes one detailed `.log` file per
@@ -118,18 +120,17 @@ Each species-round with at least one trait contributes one observation for its
 exact trait combination, so the presence count is species-round appearances,
 not unique game-rounds. Duplicate copies are preserved (for example,
 `Fast + Fast` differs from `Fast`). The spreadsheet reports species-round appearances,
-extinctions during feeding, total food by type, average food eaten per
+extinctions during feeding, total food scored by type, average food scored per
 species-round, starting population at the start of feeding, and population
 lost by the end of feeding. Extinct species count as losing their full
 starting population. Species with no traits are included under `No traits`.
 Game logs also report how many Avid Forager cards were present in the Nature
 deck, including the setup food card, to make Promo deck contents easy to
 verify.
-Generating `trait_combinations.xlsx` also generates
-`trait_combinations_drop_one_comparisons.xlsx`,
-`trait_combinations_removed_trait_averages.xlsx`, and
-`trait_combinations_pair_averages.xlsx` beside it. The desktop Analysis tab
-does the same whenever **Trait combinations** is selected.
+The trait-combination report and its drop-one comparisons, removed-trait
+averages, and pair averages are saved as separate sheets in the same
+`trait_combinations.xlsx` workbook. The desktop Analysis tab does the same
+whenever **Trait combinations** is selected.
 
 To aggregate the same metrics by Solo species card instead of by trait
 combination, run:
@@ -140,7 +141,7 @@ combination, run:
 
 Every species-round contributes one observation to its Solo species card's
 totals. The report includes its number of species-round appearances,
-extinctions during feeding, total food by type, average food eaten per
+extinctions during feeding, total food scored by type, average food scored per
 species-round, starting population, and population lost by the end of feeding.
 
 To compare game stats by outcome (winning, losing, or tied player), run:
@@ -181,11 +182,11 @@ without re-parsing game logs, run:
 .\.venv\Scripts\python.exe -m src.nature_solo_bot.cli.compare_trait_combinations output\core\hardest\analysis\trait_combinations.xlsx
 ```
 
-This command writes `trait_combinations_drop_one_comparisons.xlsx`,
-`trait_combinations_removed_trait_averages.xlsx`, and
-`trait_combinations_pair_averages.xlsx` beside the input by default; `--output`
-can select another path for the detailed comparison report. The detailed
-report writes one row per distinct one-trait removal. For example,
+This command adds the comparison, removed-trait averages, and pair-averages
+sheets to the input workbook by default. For a CSV input, it creates one
+workbook containing the original report and those three sheets. `--output`
+selects a different combined workbook. The detailed report writes one row per
+distinct one-trait removal. For example,
 `Fast + Fast + Social` is compared with `Fast + Social` and `Fast + Fast`;
 duplicate copies that produce the same subset are compared only once. It
 reports the difference in average food per species-round, extinction rate,

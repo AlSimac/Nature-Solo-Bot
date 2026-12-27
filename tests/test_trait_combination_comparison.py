@@ -170,20 +170,42 @@ class TraitCombinationComparisonTest(unittest.TestCase):
             ):
                 self.assertEqual(compare_main(), 0)
 
-            output_paths = (
-                analysis_directory / "trait_combinations_drop_one_comparisons.xlsx",
-                analysis_directory / "trait_combinations_removed_trait_averages.xlsx",
-                analysis_directory / "trait_combinations_pair_averages.xlsx",
+            self.assertTrue(input_spreadsheet.is_file())
+            workbook = load_workbook(input_spreadsheet, data_only=True)
+            self.assertEqual(
+                set(workbook.sheetnames),
+                {
+                    "Trait Combinations",
+                    "Drop One Comparisons",
+                    "Removed Trait Averages",
+                    "Pair Averages",
+                },
             )
-            self.assertTrue(all(path.is_file() for path in output_paths))
-            workbook = load_workbook(output_paths[0], data_only=True)
-            worksheet = workbook.active
+            worksheet = workbook["Drop One Comparisons"]
             self.assertEqual(
                 worksheet["A1"].value,
-                "Trait Combinations Drop One Comparisons (NAT_diff3)",
+                "Drop One Comparisons (NAT_diff3)",
             )
             self.assertEqual(worksheet.auto_filter.ref, "A2:O3")
             self.assertEqual(worksheet.freeze_panes, "A3")
+            headers = {
+                cell.value: cell.column
+                for cell in worksheet[2]
+            }
+            self.assertEqual(
+                worksheet.cell(
+                    row=3,
+                    column=headers["combination_average_food_per_species_round"],
+                ).number_format,
+                "0.###",
+            )
+            self.assertEqual(
+                worksheet.cell(
+                    row=3,
+                    column=headers["combination_extinction_rate"],
+                ).number_format,
+                "0.###%",
+            )
             workbook.close()
 
 
