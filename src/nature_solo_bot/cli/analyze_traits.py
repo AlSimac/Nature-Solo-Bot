@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import TypeAlias
 
 from ..analysis import (
+    ModuleDataParser,
+    ModuleDataStats,
     PlayerOutcomeStats,
     SoloSpeciesStats,
     TraitAssignmentCounts,
@@ -32,6 +34,7 @@ AnalysisCounts: TypeAlias = (
     | dict[tuple[str, tuple[str, ...]], TraitPerformanceStats]
     | dict[str, SoloSpeciesStats]
     | dict[str, PlayerOutcomeStats]
+    | dict[str, ModuleDataStats]
 )
 
 _ANALYSES = {
@@ -41,6 +44,7 @@ _ANALYSES = {
     "solo_species": ("solo_species", "solo_species_stats.xlsx"),
     "trait_performance": ("trait_performance", "trait_performance.xlsx"),
     "player_positions": ("player_positions", "player_position_stats.xlsx"),
+    "module_data": ("module_data", "module_data.xlsx"),
 }
 
 
@@ -55,6 +59,12 @@ def _write_assignment_csv(writer, counts: dict[str, TraitAssignmentCounts]) -> N
                 trait_counts.tied,
             )
         )
+
+
+def _write_module_data_csv(writer, counts: dict[str, ModuleDataStats]) -> None:
+    writer.writerow(("metric", "total", "average_per_game", "games"))
+    for metric, stats in counts.items():
+        writer.writerow((metric, stats.total, f"{stats.average_per_game:.2f}", stats.games))
 
 
 # ELEPHANT_GRAVEYARD
@@ -554,6 +564,9 @@ def _print_trait_performance_counts(
 
 # ELEPHANT_GRAVEYARD
 def _parse_counts(options: argparse.Namespace) -> AnalysisCounts:
+    if getattr(options, "module_data", False):
+        return ModuleDataParser().parse_folder(options.log_directory)
+
     trait_parser = TraitAssignmentParser()
     if getattr(options, "trait_performance", False):
         counts = trait_parser.parse_trait_performance(options.log_directory)
@@ -582,7 +595,9 @@ def _write_counts_csv(options: argparse.Namespace, counts: AnalysisCounts) -> li
     options.output.parent.mkdir(parents=True, exist_ok=True)
     with options.output.open("w", encoding="utf-8", newline="") as output_file:
         writer = csv.writer(output_file)
-        if getattr(options, "player_position", False):
+        if getattr(options, "module_data", False):
+            _write_module_data_csv(writer, counts)
+        elif getattr(options, "player_position", False):
             _write_player_position_csv(
                 writer,
                 counts,
@@ -657,7 +672,14 @@ def _save_counts(options: argparse.Namespace, counts: AnalysisCounts) -> list[Pa
 
 # ELEPHANT_GRAVEYARD
 def _display_counts(options: argparse.Namespace, counts: AnalysisCounts) -> None:
-    if getattr(options, "trait_performance", False):
+    if getattr(options, "module_data", False):
+        print("Metric | Total | Average per game | Games")
+        for metric, stats in counts.items():
+            print(
+                f"{metric} | {stats.total} | "
+                f"{stats.average_per_game:.2f} | {stats.games}"
+            )
+    elif getattr(options, "trait_performance", False):
         _print_trait_performance_counts(counts)
     elif getattr(options, "player_position", False):
         _print_player_position_counts(
@@ -717,6 +739,7 @@ def run_analysis(
             solo_species=flag == "solo_species",
             trait_performance=flag == "trait_performance",
             player_position=flag == "player_positions",
+            module_data=flag == "module_data",
             includes_elephant_graveyard=False,
             includes_bamboo_grove=False,
             includes_spring=False,
@@ -772,6 +795,11 @@ def main() -> int:
         "--winner-loser",
         action="store_true",
         help="compare player stats by win, loss, or tie and starting position",
+    )
+    analysis_group.add_argument(
+        "--module-data",
+        action="store_true",
+        help="report module-specific data across completed games",
     )
     options = parser.parse_args()
 

@@ -10,7 +10,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 _RUN_FOLDER = re.compile(
-    r"^Simulation_(?P<modules>.+?)(?:_promos)?_?diff(?P<difficulty>\d+)_\d+$",
+    r"^Simulation_(?P<modules>.+?)(?P<promo>_promos?)?_?diff(?P<difficulty>\d+)_\d+$",
     re.IGNORECASE,
 )
 _DECIMAL_FORMAT = "0.###"
@@ -22,7 +22,8 @@ def analysis_report_title(report_name: str, context_path: Path) -> str:
     for directory in (context_path, *context_path.parents):
         match = _RUN_FOLDER.fullmatch(directory.name)
         if match:
-            run_code = f"{match['modules']}_diff{match['difficulty']}"
+            promo_code = "_promo" if match["promo"] else ""
+            run_code = f"{match['modules']}{promo_code}_diff{match['difficulty']}"
             return f"{report_name} ({run_code})"
     return report_name
 

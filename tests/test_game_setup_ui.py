@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from openpyxl import Workbook, load_workbook
 from src.nature_solo_bot.analysis import TraitCombinationStats
+from src.nature_solo_bot.analysis.spreadsheet_export import analysis_report_title
 from src.nature_solo_bot.cli.analyze_traits import run_analysis
 from src.nature_solo_bot.cli.game_setup_ui import (
     _DEFAULT_OUTPUT_FOLDER,
@@ -22,6 +23,23 @@ from src.nature_solo_bot.game.model.state import Difficulty
 
 
 class GameSetupUiTest(unittest.TestCase):
+    def test_analysis_titles_include_promo_run_marker(self):
+        report_name = "Trait Combinations"
+        self.assertEqual(
+            analysis_report_title(
+                report_name,
+                Path("Simulation_NAT_promos_diff3_1") / "simulations",
+            ),
+            "Trait Combinations (NAT_promo_diff3)",
+        )
+        self.assertEqual(
+            analysis_report_title(
+                report_name,
+                Path("Simulation_NAT_diff3_1") / "simulations",
+            ),
+            "Trait Combinations (NAT_diff3)",
+        )
+
     def test_output_folder_defaults_when_no_preference_exists(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             settings_file = Path(temporary_directory) / "settings" / "output.txt"

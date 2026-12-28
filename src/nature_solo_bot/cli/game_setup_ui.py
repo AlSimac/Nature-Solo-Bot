@@ -24,6 +24,7 @@ _ANALYSIS_OPTIONS = (
     ("Solo species", "solo_species"),
     ("Trait performance", "trait_performance"),
     ("Winner, loser and tied player", "player_positions"),
+    ("Module data", "module_data"),
 )
 
 _DIFFICULTIES = {
