@@ -46,6 +46,11 @@ _SCORED_FOOD_PATTERN = re.compile(
     r"(?:, (?P<egg>\d+) egg)?$"
 )
 _FINAL_SCORES_PATTERN = re.compile(r"^Completed rounds: \d+; final scores: (?P<scores>.+)$")
+_STARVED_PATTERN = re.compile(
+    r"\b(?P<species>S\d+) starved \((?P<before>\d+) -> (?P<after>\d+|extinct)\)"
+)
+_HUNT_PATTERN = re.compile(r"\(hunt;\s*(?P<prey>[^)]+)\)")
+_HUNT_LOSS_PATTERN = re.compile(r"\b(?P<species>S\d+) -(?P<amount>\d+) pop\b")
 
 
 @dataclass(slots=True)
@@ -93,6 +98,8 @@ class TraitCombinationStats:
     eggs_eaten: int = 0
     total_population_at_start_of_feeding: int = 0
     total_lost_population: int = 0
+    starved_population: int = 0
+    hunted_population: int = 0
     # ELEPHANT_GRAVEYARD
     total_elephant_graveyard_food: int = 0
 
@@ -133,6 +140,8 @@ class TraitPerformanceStats:
     times_extinct: int = 0
     total_food: int = 0
     total_population_at_start_of_feeding: int = 0
+    starved_population: int = 0
+    hunted_population: int = 0
 
     @property
     def win_rate(self) -> float | None:
@@ -178,6 +187,8 @@ class SoloSpeciesStats:
     eggs_eaten: int = 0
     total_population_at_start_of_feeding: int = 0
     total_lost_population: int = 0
+    starved_population: int = 0
+    hunted_population: int = 0
     # ELEPHANT_GRAVEYARD
     total_elephant_graveyard_food: int = 0
 
@@ -221,6 +232,8 @@ class PlayerOutcomeStats:
     elephant_graveyard_food: int = 0
     total_population_given: int = 0
     total_population_lost: int = 0
+    starved_population: int = 0
+    hunted_population: int = 0
     total_species: int = 0
     extinct_species: int = 0
     trait_round_copies: Counter[str] = field(default_factory=Counter)
@@ -593,6 +606,9 @@ class TraitAssignmentParser:
                     f"round {round_number}"
                 )
             surviving_species = self._read_species_states(round_sections["FEEDING"])
+            starved_population, hunted_population = (
+                self._read_population_loss_causes(round_sections["FEEDING"])
+            )
             traits_by_species = {
                 species_id: set(traits)
                 for species_id, (_, traits, _) in starting_species.items()
@@ -613,6 +629,8 @@ class TraitAssignmentParser:
                     stats.species_rounds_present += 1
                     stats.total_food += species_food.total
                     stats.total_population_at_start_of_feeding += starting_population
+                    stats.starved_population += starved_population.get(species_id, 0)
+                    stats.hunted_population += hunted_population.get(species_id, 0)
                     stats.times_extinct += int(extinct)
 
     @staticmethod
@@ -655,6 +673,8 @@ class TraitAssignmentParser:
         totals.elephant_graveyard_food += game_stats.elephant_graveyard_food
         totals.total_population_given += game_stats.total_population_given
         totals.total_population_lost += game_stats.total_population_lost
+        totals.starved_population += game_stats.starved_population
+        totals.hunted_population += game_stats.hunted_population
         totals.total_species += game_stats.total_species
         totals.extinct_species += game_stats.extinct_species
         totals.trait_round_copies.update(game_stats.trait_round_copies)
@@ -684,6 +704,9 @@ class TraitAssignmentParser:
                 f"round {round_number}"
             )
         surviving_species = self._read_species_states(round_sections["FEEDING"])
+        starved_population, hunted_population = (
+            self._read_population_loss_causes(round_sections["FEEDING"])
+        )
         traits_by_species = self._record_player_outcome_species(
             starting_species,
             totals,
@@ -713,6 +736,8 @@ class TraitAssignmentParser:
                 0,
                 starting_population - surviving_population,
             )
+            stats.starved_population += starved_population.get(species_id, 0)
+            stats.hunted_population += hunted_population.get(species_id, 0)
             if surviving_state is None:
                 extinct_species.add(species_id)
             else:
@@ -1128,6 +1153,23 @@ class TraitAssignmentParser:
             )
         return states
 
+    @staticmethod
+    def _read_population_loss_causes(
+        lines: list[str],
+    ) -> tuple[dict[str, int], dict[str, int]]:
+        starved: dict[str, int] = defaultdict(int)
+        hunted: dict[str, int] = defaultdict(int)
+        for line in lines:
+            for match in _STARVED_PATTERN.finditer(line):
+                before = int(match["before"])
+                after = match["after"]
+                lost = before if after == "extinct" else before - int(after)
+                starved[match["species"]] += lost
+            for hunt_match in _HUNT_PATTERN.finditer(line):
+                for loss_match in _HUNT_LOSS_PATTERN.finditer(hunt_match["prey"]):
+                    hunted[loss_match["species"]] += int(loss_match["amount"])
+        return dict(starved), dict(hunted)
+
     # ELEPHANT_GRAVEYARD
     def _parse_combination_log(
         self,
@@ -1161,6 +1203,11 @@ class TraitAssignmentParser:
             surviving_species = TraitAssignmentParser._read_species_states(
                 round_sections["FEEDING"]
             )
+            starved_population, hunted_population = (
+                TraitAssignmentParser._read_population_loss_causes(
+                    round_sections["FEEDING"]
+                )
+            )
             food_by_species = TraitAssignmentParser._read_food_totals(
                 round_sections["FEEDING"],
                 round_sections.get("SCORING"),
@@ -1190,6 +1237,8 @@ class TraitAssignmentParser:
                     0,
                     starting_population - surviving_population,
                 )
+                stats.starved_population += starved_population.get(species_id, 0)
+                stats.hunted_population += hunted_population.get(species_id, 0)
                 if surviving_state is None:
                     stats.times_extinct += 1
 
@@ -1251,6 +1300,11 @@ class TraitAssignmentParser:
             surviving_species = TraitAssignmentParser._read_solo_species_states(
                 round_sections["FEEDING"]
             )
+            starved_population, hunted_population = (
+                TraitAssignmentParser._read_population_loss_causes(
+                    round_sections["FEEDING"]
+                )
+            )
             traits_by_species = TraitAssignmentParser._read_adaptation_traits(
                 round_sections["ADAPTATION"]
             )
@@ -1280,5 +1334,7 @@ class TraitAssignmentParser:
                     0,
                     starting_population - surviving_population,
                 )
+                stats.starved_population += starved_population.get(species_id, 0)
+                stats.hunted_population += hunted_population.get(species_id, 0)
                 if surviving_state is None:
                     stats.times_extinct += 1

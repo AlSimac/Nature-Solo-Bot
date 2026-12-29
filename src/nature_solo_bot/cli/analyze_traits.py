@@ -144,6 +144,8 @@ def _write_combination_csv(
             "average_food_per_species_round",
             "total_population_at_start_of_feeding",
             "total_lost_population",
+            "starved_population",
+            "hunted_population",
             "average_lost_population",
         )
     )
@@ -172,6 +174,8 @@ def _write_combination_csv(
                 f"{stats.average_food_per_round:.2f}",
                 stats.total_population_at_start_of_feeding,
                 stats.total_lost_population,
+                stats.starved_population,
+                stats.hunted_population,
                 f"{stats.average_lost_population:.2f}",
             )
         )
@@ -209,6 +213,8 @@ def _write_solo_species_csv(
             "average_food_per_species_round",
             "total_population_at_start_of_feeding",
             "total_lost_population",
+            "starved_population",
+            "hunted_population",
             "average_lost_population",
         )
     )
@@ -236,6 +242,8 @@ def _write_solo_species_csv(
                 f"{stats.average_food_per_round:.2f}",
                 stats.total_population_at_start_of_feeding,
                 stats.total_lost_population,
+                stats.starved_population,
+                stats.hunted_population,
                 f"{stats.average_lost_population:.2f}",
             )
         )
@@ -272,6 +280,8 @@ def _write_trait_performance_csv(
             "extinction_rate",
             "total_food",
             "total_starting_population",
+            "starved_population",
+            "hunted_population",
             "food_per_starting_population",
         )
     )
@@ -296,6 +306,8 @@ def _write_trait_performance_csv(
                 f"{stats.extinction_rate:.2%}",
                 stats.total_food,
                 stats.total_population_at_start_of_feeding,
+                stats.starved_population,
+                stats.hunted_population,
                 f"{stats.food_per_starting_population:.2f}",
             )
         )
@@ -346,6 +358,18 @@ def _write_player_position_csv(
             winner.total_population_lost,
             loser.total_population_lost,
             tied.total_population_lost,
+        ),
+        (
+            "Starved population",
+            winner.starved_population,
+            loser.starved_population,
+            tied.starved_population,
+        ),
+        (
+            "Hunted population",
+            winner.hunted_population,
+            loser.hunted_population,
+            tied.hunted_population,
         ),
         (
             "Extinction rate",
@@ -461,7 +485,10 @@ def _print_combination_counts(
     # SPRING
     if includes_spring:
         header += " | Eggs scored"
-    header += " | Average food/species-round | Starting population | Population lost"
+    header += (
+        " | Average food/species-round | Starting population | Population lost"
+        " | Starved population | Hunted population"
+    )
     # ELEPHANT_GRAVEYARD
     if includes_elephant_graveyard:
         header += " | Food scored from the EG"
@@ -482,6 +509,8 @@ def _print_combination_counts(
             f" | {stats.average_food_per_round:.2f} | "
             f"{stats.total_population_at_start_of_feeding} | "
             f"{stats.total_lost_population} | "
+            f"{stats.starved_population} | "
+            f"{stats.hunted_population} | "
             f"{stats.average_lost_population:.2f}"
         )
         # ELEPHANT_GRAVEYARD
@@ -507,7 +536,10 @@ def _print_solo_species_counts(
     # SPRING
     if includes_spring:
         header += " | Eggs scored"
-    header += " | Average food/species-round | Starting population | Population lost"
+    header += (
+        " | Average food/species-round | Starting population | Population lost"
+        " | Starved population | Hunted population"
+    )
     # ELEPHANT_GRAVEYARD
     if includes_elephant_graveyard:
         header += " | Food scored from the EG"
@@ -527,6 +559,8 @@ def _print_solo_species_counts(
             f" | {stats.average_food_per_round:.2f} | "
             f"{stats.total_population_at_start_of_feeding} | "
             f"{stats.total_lost_population} | "
+            f"{stats.starved_population} | "
+            f"{stats.hunted_population} | "
             f"{stats.average_lost_population:.2f}"
         )
         # ELEPHANT_GRAVEYARD
@@ -542,7 +576,7 @@ def _print_trait_performance_counts(
         "Category | Trait or combination | Exposed player-games (round 1) | "
         "Wins | Losses | Ties | Win rate | Average score margin | "
         "Species-rounds | Extinctions | Extinction rate | "
-        "Food/starting population"
+        "Starved population | Hunted population | Food/starting population"
     )
     for (category, traits), stats in counts.items():
         name = "No traits" if not traits else " + ".join(traits)
@@ -558,6 +592,7 @@ def _print_trait_performance_counts(
             f"{win_rate} | {score_margin} | "
             f"{stats.species_rounds_present} | {stats.times_extinct} | "
             f"{stats.extinction_rate:.2%} | "
+            f"{stats.starved_population} | {stats.hunted_population} | "
             f"{stats.food_per_starting_population:.2f}"
         )
 

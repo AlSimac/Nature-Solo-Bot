@@ -385,6 +385,33 @@ class TraitAssignmentParserTest(unittest.TestCase):
         self.assertEqual(stats[()].total_population_at_start_of_feeding, 1)
         self.assertEqual(stats[()].total_lost_population, 1)
 
+    def test_separates_starved_and_hunted_population_losses(self):
+        log_lines = (
+            "Players: Rani, Radwin",
+            "ROUND 1 - ADAPTATION",
+            "Species at the end of adaptation:",
+            "Rani: hand=[]",
+            "  S1 Evader (tree=PINK, size=1, population=3, traits=[Fast])",
+            "  S2 Glutton (tree=PINK, size=1, population=2, traits=[Fast])",
+            "ROUND 1 - FEEDING",
+            "  Rani turn: S1 ate 1 meat food (hunt; S2 -1 pop); "
+            "S1 starved (3 -> 2)",
+            "Watering hole after feeding: 0",
+            "  Rani species after feeding:",
+            "    S1 Evader (tree=PINK, size=1, population=2, traits=[Fast])",
+            "ROUND 1 - SCORING",
+            "Winner: Rani",
+        )
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            log_path = Path(temporary_directory) / "gamelog_2_losses.log"
+            log_path.write_text("\n".join(log_lines), encoding="utf-8")
+
+            stats = TraitAssignmentParser().parse_trait_combinations(temporary_directory)
+
+        fast = stats[("Fast",)]
+        self.assertEqual(fast.starved_population, 1)
+        self.assertEqual(fast.hunted_population, 1)
+
     def test_aggregates_food_extinctions_and_population_by_solo_species(self):
         log_lines = (
             "FULL GAME SETUP",
