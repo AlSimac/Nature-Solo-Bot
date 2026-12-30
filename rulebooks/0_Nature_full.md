@@ -1,9 +1,3 @@
-# Nature Rules Compendium
-
-This document combines the core Nature rulebook, the Solo rulebook, and the reference guide into one readable Markdown reference.
-
----
-
 # Nature Core Rulebook
 
 ## Overview
@@ -13,6 +7,8 @@ Nature is bursting with life.
 Earth is home to millions of species — plants, fungi, insects, birds, reptiles, and mammals — each with an innate drive to grow and flourish. The game of Nature simulates a dynamic ecosystem around a small watering hole. The goal is to grow your population while navigating two threats: starvation and predation. Strategically adapt to the changing environment and your species will flourish and thrive, but adapt poorly and your population will dwindle.
 
 There are thousands of unique species to discover. Welcome to the incredible diversity of Nature.
+
+Skip the rules! Scan to go digital
 
 ## Components
 
@@ -42,7 +38,7 @@ Every species has a size dial to keep track of its size. Larger species eat more
 
 ### Nature Cards
 
-There are 8 different traits in the Nature deck. These traits are powerful abilities that allow your species to adapt to the changing environment as they struggle to survive and thrive.
+There are 8 different traits in the Nature deck. These traits are superpowers that allow your species to adapt to the changing environment as they struggle to survive and thrive.
 
 ### Snow Leopard
 
@@ -52,6 +48,16 @@ One of the most awesome first-player markers in evolutionary history.
 
 These cards are only used when you play Nature Solo. Each card represents an opponent’s species with a unique personality.
 
+Scamp
+
+Round 1-3
+
+Round 1-3
+
+Round 4
+
+Round 4
+
 ## Setup
 
 1. Place the watering hole on the table.
@@ -60,22 +66,20 @@ These cards are only used when you play Nature Solo. Each card represents an opp
 4. Place the food trays with plant and meat near the watering hole.
 5. Shuffle the Nature cards and place them face-down to form the Nature deck.
 6. Place the Hunter cards near the watering hole.
-7. Give a player screen (or deluxe player bag) to each player.
+7. Give a player screen (or a deluxe player bag) to each player.
 8. The person who can make the most amazing animal noise goes first. Give them the snow leopard.
-9. A set amount of food will be added to the watering hole at the start of each round. Draw the top card of the Nature deck, then multiply the food number shown in the bottom-right corner by the number of players.
-10. This is the amount of plants that will be added to the watering hole each round. Tuck the card under the watering hole to remind you how much food to add in future rounds.
+9. A set amount of food will be added to the watering hole at the start of each round. Draw the top card of the Nature deck, then multiply the food number shown in the bottom right corner by the number of players. This is the amount of plants that will be added to the watering hole each round. Tuck the card under the watering hole to remind you how much food to add in future rounds.
 
 ### Food-by-player table
 
-| Player count | Solo | 2-Players | 3-Players | 4-Players |
+| Player count | Card number 1 | Card number 2 | Card number 3 | Card number 4 |
 | --- | ---: | ---: | ---: | ---: |
-| Food added per round | 2 | 4 | 6 | 8 |
-| With 1 card number | 2 | 2 | 3 | 4 |
-| With 2 card number | 4 | 4 | 6 | 8 |
-| With 3 card number | 6 | 6 | 9 | 12 |
-| With 4 card number | 8 | 8 | 12 | 16 |
+| Solo | 2 | 4 | 6 | 8 |
+| 2-Players | 2 | 4 | 6 | 8 |
+| 3-Players | 3 | 6 | 9 | 12 |
+| 4-Players | 4 | 8 | 12 | 16 |
 
-Note: if it is your first game, use a card with a food number of 3.
+Note: If it is your first game, use a card with a food number of 3.
 
 ## Playing Nature
 
@@ -156,15 +160,21 @@ Take any card from your hand and place it face-up in the discard pile, then take
 
 There is no limit to the number of population a species can have.
 
+Tip: The goal of Nature is to grow your population. You score points for keeping them alive each round.
+
 #### Increase Size
 
 Take any card from your hand and place it face-up in the discard pile, then increase the size of any one of your species by rotating the size dial to the next number. The maximum size on the Nature size dial is 4, roughly the size of a rhinoceros, moose, or elephant.
 
 The size of a species determines how effective it is at hunting, defending, and foraging. These are explained in the Feeding Phase section.
 
+Tip: A larger species eats plants more quickly, allowing it to eat the limited food before the other animals.
+
 #### Play a Trait
 
 Take any card from your hand and play it face-down above any one of your species. This card is now a trait that will modify that species once it is flipped face-up. The maximum number of traits a species can have is 3. You may play several of the same traits to a species, but each copy counts towards the 3 trait maximum.
+
+Tip: Every trait is powerful, but they are most powerful when combined with traits that synergize well.
 
 ## Free Actions
 
@@ -178,6 +188,8 @@ The number of available Hunter cards is unlimited, so use a proxy card if the pi
 
 When you play a Hunter trait, flip over the size dial of that species to show that it can hunt. It can no longer forage for plants in the watering hole.
 
+Sam wants to make his species a hunter. He takes a Hunter card from the stack and adds it as his third trait. He then flips his size dial to show that his species is now a hunter.
+
 ### Remove Traits
 
 You may discard traits from any of your species to make room for a different trait. Return Hunter traits to the Hunter deck and place other removed traits in the face-up discard pile. When you remove the Hunter card, flip your size dial back to the forager side. It can no longer hunt other species.
@@ -185,6 +197,8 @@ You may discard traits from any of your species to make room for a different tra
 ### Hold Cards
 
 You may keep 1 or more cards to play as food during the Feeding Phase, or to play in the next round.
+
+Tip: Hold a card to add food to the watering hole if you think the food will be gone before your first turn.
 
 ## Reveal Traits
 
@@ -209,6 +223,14 @@ Examples:
 - Scavenging triggers anytime a species hunts. It may trigger on your turn or someone else’s turn. When Scavenging triggers, the species eats 2 meat from the supply.
 - Opportunistic triggers on your turn if there is plant in the watering hole after one of your species forages or hunts. When Opportunistic triggers, the species eats 2 meat from the supply.
 - Tusked triggers anytime the watering hole becomes empty. It may trigger on your turn or someone else’s turn. When Tusked triggers, the species eats 1 meat from the supply.
+
+Remember: you must have hungry population to eat food.
+
+### Examples of Species
+
+- This size 1 species has 2 population, a Fast trait, a Plated trait, and a face-down trait. The face-down trait will get revealed at the end of the Adapting Phase. It has a defense value of 5: 1 defense from its size + 4 defense from Plated.
+- This size 2 species has 3 population, a Social trait, and a Fast trait. It would normally eat 2 plants when foraging from the watering hole because of its size, but because of Social, it will eat 4 plants. If this species was a hunter, Social would allow it to take 2 additional meat from the supply when it hunts.
+- This size 3 species has 3 population, a Hunter trait, and a Clawed trait. Its hunt value is 5: 3 from its size and +2 from Clawed.
 
 ### Herbivore, Omnivore, and Carnivore
 
@@ -238,6 +260,8 @@ On your turn, you must take the first possible action out of the following:
 
 The Feeding Phase ends once everyone has passed.
 
+This is a hungry population; it does not have plant or meat on it. These are fed population. When a population is killed, flip it over. It may be fed, killed by starvation, or killed in a hunt.
+
 ### Forage Feeding Action
 
 A forager may take the forage feeding action as long as it will get food from the action. When a species forages, it eats plants from the watering hole equal to its size, plus any additional amount indicated by its traits.
@@ -252,6 +276,8 @@ A species must always eat the full amount unless:
 Plant food is limited to the number of plants in the watering hole. If a species can forage for 4, but there are only 2 plants in the watering hole, then it will only eat 2 plants when it forages.
 
 A species may never eat more food than it has hungry population. If your species can forage for 4, but it only has 1 hungry population, then it will only eat 1 plant when it forages, and the remaining 3 will stay in the watering hole.
+
+Jeffrey has a size 1 species with 4 population. It eats 3 plants when it forages; 1 plant for its size and 2 plants because of the Clawed trait. Jeffrey takes 3 plants from the watering hole and places them on 3 hungry population. One of its population is still hungry, so Jeffrey will have to wait to feed this species again on a subsequent turn. Hopefully, there will still be food in the watering hole!
 
 ### Hunt Feeding Action
 
@@ -273,9 +299,15 @@ After a successful hunt:
 
 A hungry hunter must hunt if there is available prey, regardless of who controls that species. For example, your hunter must hunt a species with the Horned trait, even if that species belongs to you.
 
+Dom’s species has a hunt value of 5: 3 for its size and +2 from Clawed. Maddie’s species has a defense value of 5: 3 for its size and +2 from Tusked, so Maddie’s species is a legal target for the hunt. Maddie flips over one population from the hunted species. It will be added to Maddie’s new species next round. Dom’s species eats 3 meat because Maddie’s species is size 3. He takes them from the supply and places them on three of his hungry population. Dom will need to feed his 2 remaining hungry population on a future turn.
+
+If you are unable to forage or hunt with any of your species, you must choose 1 hungry population to starve. Flip over the population to show it was killed. It will be added to your new species at the beginning of the next round. If this is the species’ last population, it has become extinct. See Extinction below.
+
+On your turn you must pass if you don’t feed any of your species and you don’t have any hungry population to starve. Once you pass, your turn will be skipped for the remainder of the Feeding Phase.
+
 ### Free Actions During Feeding
 
-You may discard one or more cards from your hand to add plants to the watering hole. Add plants equal to the food value(s) indicated in the bottom-right corner of the discarded card(s).
+Before taking a feeding action (foraging, hunting, starving, or passing), you may discard one or more cards from your hand to add plants to the watering hole. Add plants equal to the food value(s) indicated in the bottom right corner of the discarded card(s).
 
 ## Extinction
 
@@ -305,6 +337,10 @@ To determine the success of your species in Nature, each player scores:
 The player with the most points wins.
 
 If there is a tie, the player with the most traits on their surviving species wins. If there is still a tie, order two pizzas — one vegetarian and one meat lovers — and play again.
+
+- Join the community
+- Vote for future modules
+- Get free stuff
 
 ## Nature Game System
 
@@ -380,16 +416,6 @@ With over a decade of experience designing the Evolution series, Dominic Crapuch
 
 > “If I have seen further, it is by standing on the shoulders of giants.” — Sir Isaac Newton
 
-## Digital and Community
-
-Free to Try on Phone or Tablet!
-
-Download the free app for a cutting-edge interactive tutorial — the simplest way to learn the game and its modules.
-
-Explore an extensive solo campaign against AI that learns from every game. Challenge friends via online matchmaking, pass and play, and more.
-
-Scan the QR code below, then enter code NAT56A61 to receive exclusive digital goodies and in-game content.
-
 ## Game Design
 
 - Designer: Dominic Crapuchettes
@@ -445,7 +471,44 @@ Scan the QR code below, then enter code NAT56A61 to receive exclusive digital go
 - Art Consultant: Dann May from Quillsilver, Ross Connell
 - Graphic Design: Tony Mastrangeli, Ben Goldman, Gamze Derinoz, Andrew Frisch
 - Box Cover: Catherine Hamilton
-- Illustrations: [see original rulebook artwork credits]
+- Illustrations: Catherine Hamilton
+- Food Tokens: Nina Pommelin
+- Population Token: Alyssa McCarthy
+- Production: Sam Sanders, Tony Mastrangeli, Ross Connell, Evan Shorrock
+- Insert Design: Sergio Soto from Blackform
+
+## Writing
+
+- Rulebook: Dominic Crapuchettes, Madeleine Zehnle, Liz Miller
+- Flavor Text: Madeleine Zehnle, Dominic Crapuchettes
+- Editing: Ross Connell, Sam Sanders, Jeffrey Lamb, Evan Shorrock, Ginny Loveday
+
+## Free to Try on Phone or Tablet!
+
+Download the free app for a cutting-edge interactive tutorial—the simplest way to learn the game and its modules.
+
+Explore an extensive solo campaign against AI that learns from every game. Challenge friends via online matchmaking, pass and play, and more.
+
+Scan the QR code below, then enter code NAT56A61 to receive exclusive digital goodies and in-game content.
+
+## Our Sustainability Pledge
+
+### All Versions of Nature are Completely Biodegradable
+
+Creating a new game about nature inspired us to minimize our environmental impact. Instead of plastic, we made Nature biodegradable, using paper storage, wooden dice, and polylactic acid for spinner pins. We believe small steps like these help contribute to a larger solution for climate change.
+
+— Sam Sanders, Head of Operations
+
+### Northstar Team
+
+- Game Designer: Dominic Crapuchettes
+- Operations: Sam Sanders
+- Art: Tony Mastrangeli
+- Marketing: Ross Connell
+- Sales: Evan Shorrock
+- Accounting: Tadele Andye
+- Creative Associate: Madeleine Zehnle
+- Customer Service: Jeffrey Lamb
 
 ---
 
@@ -467,12 +530,21 @@ Each solo card includes:
 - instructions
 - a set icon
 - a solo icon
+- solo icons in priority lists
 
-The solo card system defines how Rani chooses which species to assign cards to, when to grow population, when to increase size, and how to behave during feeding and starvation.
+Predator
+
+When Played: Add the Hunter trait if the species is size 2 or less.
+
+Plated
+
+3
+
+Pangolins have keratin scales similar to fingernails which provide protection when they curl into a tight ball.
 
 ## Setup
 
-Nature Solo is set up like a 2-player game of Nature. Follow the steps in the Nature rulebook, then do the following:
+Nature Solo is set up like a 2-player game of Nature. Follow the steps on page 4 of the Nature rulebook, then do the following:
 
 - Choose a difficulty: Mouse (easiest), Rabbit, Fox (medium), Tiger, or Snow Leopard (most challenging). If it is your first game, we recommend playing at the Mouse difficulty.
 - Set up a player screen for Rani.
@@ -483,7 +555,7 @@ Nature Solo is set up like a 2-player game of Nature. Follow the steps in the Na
 
 ### New Species
 
-When getting a new species for Rani, use the standard rules with the following changes:
+When getting a new species for Rani, use the standard rules (Nature, page 7) with the following changes:
 
 - When Rani gets a new species, it is always placed to the right of any existing species in her player area.
 - Each of Rani’s species will have a solo card. Draw the top card of Rani’s deck and play it face-up with the new species. This is not a trait card, so it does not count toward the limit of 3 traits.
@@ -493,11 +565,19 @@ When getting a new species for Rani, use the standard rules with the following c
 
 Rani starts the game with an additional species. After creating Rani’s first species, immediately make a second species for Rani. Draw a solo card for each species.
 
-The second species starts with population equal to the number in your selected difficulty.
+The second species starts with population equal to the number in your selected difficulty:
+
+| Difficulty | Mouse | Rabbit | Fox | Tiger | Snow Leopard |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Starting population of 2nd species | 1 | 2 | 3 | 4 | 5 |
 
 ### Draw Cards
 
-Rani draws cards equal to the number in your selected difficulty.
+Rani draws cards equal to the number in your selected difficulty:
+
+| Difficulty | Mouse | Rabbit | Fox | Tiger | Snow Leopard |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Number of cards drawn | 5 | 6 | 7 | 8 | 9 |
 
 Do not look at Rani’s cards. Place them face-down in a stack, hereafter called her “hand.” If Rani has any cards set aside from a previous round, shuffle those into her hand after drawing new cards.
 
@@ -505,7 +585,7 @@ Do not look at Rani’s cards. Place them face-down in a stack, hereafter called
 
 You always go first during the Adapting Phase.
 
-The Adapting Phase uses the standard rules with the following changes for Rani:
+The Adapting Phase uses the standard rules (Nature, page 8) with the following changes for Rani:
 
 ### Fourth Round Only
 
@@ -515,21 +595,22 @@ Set aside one card from Rani’s hand for each of Rani’s species that can fora
 
 Draw a card from the top of Rani’s hand one at a time. Follow these steps for each card drawn:
 
-1. Check the solo icon in the bottom-left corner of the drawn card to determine species priority.
+1. Check the solo icon in the bottom-left corner of the drawn card to determine species priority. Each solo card has four columns of solo icons organized into four priority lists, read from top to bottom. The priority list is divided into two sides: “purple tree” (left) and “blue tree” (right). Each side has two columns divided by round: “round 1-3” and “round 4.” Use the visible priority list corresponding to the correct round. Rani can switch sides during the game.
 2. Assign this card to Rani’s species with the solo icon highest on its priority list. Whenever two or more species have the solo icon at the same priority, assign it to the leftmost (oldest) species first.
+
+   It is Rani’s turn to adapt. The first card you draw for Rani is Plated. The solo icon is a gear. The two species Rani has on the table are the Evader and the Glutton. Only the purple tree side is showing for both. Look at the Round 1-3 column on both the Evader and the Glutton. The Evader has the gear higher up on the priority list so this card will be played on the Evader.
 3. Each solo icon on the priority list has three unique presentations that determine the action taken:
-   - No border: the card is added to the species as a trait.
+   - No border: the card is added to the species as a trait. If you cannot play this trait to this species for any reason (for example, the species already has 3 traits or the card itself prevents you from doing so), skip this species and assign the drawn card to the species with this solo icon in the next highest priority.
    - In a circle: discard the card and increase population.
-   - In a D-shaped border: discard the card and increase size.
-   - If the species is already at maximum size, skip this species and assign the drawn card to the species with this solo icon in the next highest priority.
-4. The solo icon may also be red, which requires an additional step:
-   - Red Icon: give this species the Hunter trait if it is not a hunter.
-   - If this species already has three traits, shuffle its existing trait cards and randomly discard one before adding the Hunter trait.
+   - In a D-shaped border: discard the card and increase size. If the species is already at maximum size, skip this species and assign the drawn card to the species with this solo icon in the next highest priority.
+4. The solo icon may also be red, which requires an additional step that is taken after. Give this species the Hunter trait if it is not a hunter. If this species already has three traits, shuffle its existing trait cards and randomly discard one before adding the Hunter trait.
 5. If no species can be assigned the card, Rani will keep the card face-down in her hand.
+
+   The gear icon on the Evader solo card has no border, so Plated is played as a trait. If the Evader already had 3 traits then this card would be assigned to the next species with the gear at the next highest priority. The border of the gear solo icon on Glutton is D-shaped, so the card would be discarded to increase size for the Glutton.
 
 ### Special Rule: No Foraging Species
 
-If Rani has no species that can forage from the watering hole in the next phase, then follow the additional Adapting Phase rules below:
+If Rani has no species that can forage from the watering hole in the next phase (Feeding Phase), then follow the additional Adapting Phase rules below:
 
 - Rani will use all cards in her face-down hand from step 2 to increase size for her species. For each card, Rani will increase the size of the species that has the card’s solo icon at the highest priority.
 - If that species is at maximum size, move on to the next species with the card’s solo icon at the highest priority.
@@ -539,27 +620,31 @@ If Rani has no species that can forage from the watering hole in the next phase,
 
 ## Rani’s Feeding Phase
 
-The Feeding Phase uses the standard rules with the following changes for Rani:
+The Feeding Phase uses the standard rules (Nature, page 14) with the following changes for Rani:
 
 1. Rani will always forage first if she can. Rani will first eat with the species that will provide her with the most food by foraging. If two or more are tied, she will eat with the leftmost (oldest) species.
 2. If Rani cannot take the forage action, she will hunt, starting with the leftmost (oldest) species that can hunt.
 
 ### Foraging Species
 
-Rani will choose which forager to eat based on plant availability in the watering hole.
+Rani will choose which forager to eat based on plant available in the watering hole.
 
 When determining how much food can be eaten, Rani will consider there to be three additional plants in the watering hole for each card left in her hand. For example, if Rani has two cards in her hand and one plant remaining in the watering hole, she will consider there to be seven plants in the watering hole: six from the two cards she has in her hand plus one visible in the watering hole.
 
 Before the forager eats, if there is less food in the watering hole than the forager can eat, Rani will discard a random card from her hand and add plants to the watering hole equal to the food value printed on the discarded card. She will do this multiple times if needed until there is as much plant as the forager can eat.
 
+There are 5 plants in the watering hole. Both of Rani’s species would forage for 4 plants. Rani will feed the Evader as it is the leftmost species and will provide the Scavenger with 2 meat due to Opportunistic, for a total of 6 eaten food. If there was only 3 plants in the watering hole, Rani would discard a card to add more plants so she can take the maximum 4 that her Evader could eat.
+
 ### Hunting Species
 
 Rani will choose which species to feed when hunting, in this order:
 
-1. She will eat the species that loses her the least population across all her species.
+1. She will eat the species that loses her the least population across all her species. For example, Rani can eat 2 species. One is your size 4 species with Horned, which will kill 4 of Rani’s species population. The other is her own, which will only kill 1 population on her hunted species. She chooses to eat her own species and lose 1 population instead of 4.
 2. She will prefer to eat one of your species before her own.
 3. If there are ties, she will try to eat the smallest (size dial only) of those species first.
 4. If still tied, she will try to eat the leftmost (oldest) of those species first.
+
+Rani’s leftmost hunter species, the Evader, hunts your size 2 species. None of Rani’s population will be killed. The Evader eats 2 meat. The Evader would not hunt your size 1 species, since Horned would kill one population. If your size 1 species did not have Horned, she would eat the size 1 species first.
 
 ### Starving
 
@@ -575,7 +660,7 @@ Rani will always choose a hungry population to be killed, in preference to a fed
 
 ## Extinction
 
-When one of Rani’s species goes extinct, place the solo card on the bottom of Rani’s deck and follow the extinction rules from the core Nature rulebook.
+When one of Rani’s species goes extinct, place the solo card on the bottom of Rani’s deck and follow extinction rules (Nature, page 17).
 
 ## Scoring
 
@@ -606,11 +691,11 @@ The game ends after four rounds. Score more points than Rani to win the game.
 
 # Nature Reference Guide
 
-The Nature reference guide provides additional detail on key words, trait cards, round structure, and iconography.
+The Nature reference guide provides additional detail on key words (pages 2-3), trait cards (pages 4-6), round structure (page 7), and iconography (page 8).
 
 ## Key Words
 
-The key words have specific in-game meanings that explain how a trait will interact with the core rules and with other traits.
+The key words have specific in-game meanings that explain how a trait will interact with the core rules, and how it will interact with the other traits.
 
 ### Feeding Action
 
@@ -626,15 +711,15 @@ There are two basic feeding actions: foraging and hunting.
 - Eats: a species may eat only if it has hungry population. When a species eats, place each eaten food on one of its hungry population.
 - Killed: when a population is killed, flip it over so this side is showing and return any food on it to the supply. Killed population will be added as population to your new species in the next round. The player who controls the population that is killed chooses which population is killed.
 
-### Other Key Words
+## Other Key Words
 
 - Card: a card is either in the draw deck, the discard pile, or your hand. Cards played on species are called traits. Discarding a card from your hand provides a benefit. Discarding a trait does not provide a benefit.
-- Extinction: a species goes extinct when its last population is killed or starves.
+- Extinction: a species goes extinct when its last population is killed or starves. See Extinction in the Nature rulebook for further clarification (on page 17).
 - Food: plant and meat are food used to keep population from starving.
-- Fed Population: a fed population has food on it.
+- Fed Population: a fed population has food on it: plant or meat.
 - Fully Fed: a species is fully fed when none of its population are hungry.
-- Hungry: a population is hungry when it doesn’t have food on it. A species is hungry when it has at least 1 hungry population.
-- Ignores: a species that ignores a defensive trait while hunting acts as if that trait does not exist. This keyword is used in several modules.
+- Hungry: a population is hungry when it doesn’t have a food on it. A species is hungry when it has at least 1 hungry population.
+- Ignores: a species that ignores a defensive trait while hunting acts as if that trait does not exist. This keyword is used in several of the modules.
 - Size: every species has a size dial to indicate its size. The size of a species determines how effective it is at hunting, defending, and foraging.
 - Species: a species consists of a size dial, at least 1 population, and between 0 and 3 traits.
 - Trait: when a card is played on a species, it is called a trait. Each species may have up to 3 traits. Any trait that is removed from a species becomes a card again.
@@ -649,11 +734,15 @@ A species with Clawed adds 2 to their hunt value when hunting, and 1 to their de
 
 When eating plants, a species with Clawed will eat 2 additional plants from the same source.
 
+> Tigers use their claws to hold their prey. Sloth bears use their claws to dig up insects and fend off tigers.
+
 ### Fast
 
 A species with Fast cannot be hunted by a species with fewer copies of the Fast trait.
 
 For example, a hunter with 1 copy of Fast can hunt a species with 1 copy of Fast, but cannot hunt a species with 2 or 3 copies of Fast.
+
+> Blackbuck antelopes combine 50 - 60mph speed and sudden changes in direction to evade predators.
 
 ### Horned
 
@@ -662,6 +751,8 @@ When a species with Horned is hunted, it will kill population of the hunter. The
 For example, when a size 1 species with Horned is hunted, it will kill 1 population of the hunter, and when a size 3 species with Horned is hunted, it will kill 3 population of the hunter.
 
 When a species with Horned is hunted, 1 of its population will be killed as normal, even if the hunter goes extinct.
+
+> Tadjik Markhors have corkscrew-like horns used for defense and for establishing dominance when finding a mate.
 
 ### Hunter
 
@@ -673,6 +764,8 @@ A hunter can hunt a species if:
 - it has the traits necessary to overcome the hunted species’ defensive traits,
 - it has hungry population.
 
+See Hunting in the Nature rulebook for further clarification (on page 16).
+
 ### Opportunistic
 
 A species with Opportunistic adds 1 to their defense value when being hunted.
@@ -681,9 +774,13 @@ Opportunistic triggers after any of your species forages or hunts, as long as th
 
 Each Opportunistic triggers independently. For example, if a species has 2 copies of Opportunistic and a Social, it would eat a total of 8 meat.
 
+> Red pandas adjust their diet based upon what food is available, making them resilient to a changing environment.
+
 ### Plated
 
 A species with Plated adds 4 to their defense value when being hunted.
+
+> Pangolins have keratin scales similar to fingernails which provide protection when they curl into a tight ball.
 
 ### Scavenging
 
@@ -693,11 +790,15 @@ When Scavenging triggers, the species with Scavenging eats 2 meat from the suppl
 
 Each Scavenging triggers independently. For example, if a species has 2 copies of Scavenging and a Social, it would eat a total of 8 meat.
 
+> Lammergeier vultures will drop bones from hundreds of feet to break them and feed off the released marrow.
+
 ### Social
 
 A species with Social gets 2 additional food when it eats. The additional food comes from the same source as the original food: from the watering hole when it’s plant(s), and from the supply when it’s meat.
 
 Social works when a species forages or hunts, but it can be combined with any trait that eats, such as Opportunistic, Scavenging, and Tusked.
+
+> Douc Langur monkeys share child rearing responsibilities to allow mothers the opportunity to forage.
 
 ### Tusked
 
@@ -709,17 +810,19 @@ When Tusked triggers, the species with Tusked eats 1 meat from the supply.
 
 Each Tusked triggers independently. For example, if a species has 2 copies of Tusked and a Social, it would eat a total of 6 meat.
 
+> A male Babirusa must grind its tusks, or they will keep growing until they penetrate its own skull.
+
 ## Round Structure
 
 This chart shows the round structure in Nature combined with additional steps from Modules 1-6.
 
 ### Preparation
 
-1. Roll the climate die
-2. Add plants to the watering hole
-3. Add fed population to the faraway place
-4. Get a new species
-5. Draw cards
+1. Roll the climate die (Arctic, Climate, Desert)
+   Add plants to the watering hole
+   Add fed population to the faraway place (Flight)
+2. Get a new species
+3. Draw cards
 
 ### Adapting Phase
 
@@ -728,17 +831,17 @@ This chart shows the round structure in Nature combined with additional steps fr
 
 ### Feeding Phase
 
-1. Move Fat Tissue food
+1. Move Fat Tissue food (Arctic)
 2. Take feeding turns
-3. Resolve climate
+3. Resolve climate (Arctic, Climate, Desert)
 
 ### Scoring
 
-1. Migrated species return
-2. Nesting triggers
+1. Migrated species return (Flight)
+2. Nesting triggers (Flight)
 3. Put food behind player screens
-4. Game End Bonus
-5. Flip Disaster Card
+4. Game End Bonus (Arctic)
+5. Flip Disaster Card (Natural Disasters)
 
 ## Approximate Animal Size
 
@@ -786,6 +889,3 @@ Elk / Crocodile
 | immediate effect | immediate effect | Natural Disasters |
 | comet token | comet token | Natural Disasters |
 
-## Summary
-
-The Reference Guide is a compact rules reference for the terminology, effects, round flow, and iconography used throughout Nature. It is intended to complement the full core rulebook rather than replace it.
