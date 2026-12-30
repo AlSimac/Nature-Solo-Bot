@@ -2,13 +2,19 @@
 
 from dataclasses import dataclass, field
 
-from nature_solo_bot.const import BAMBOO_GROVE, BAMBOO_GROVE_FOOD_VALUES
-from nature_solo_bot.game.model.solo_cards import BAMBOO_GROVE_SOLO_CARDS
+from nature_solo_bot.const import BAMBOO_GROVE, BAMBOO_GROVE_FOOD_VALUES, FLIGHT
+from nature_solo_bot.game.model.solo_cards import BAMBOO_GROVE_SOLO_CARDS, FLIGHT_SOLO_CARDS
 from nature_solo_bot.game.model.solo_species import SoloSpecies
 
 from .symbol import SymbolName
 from .trait import Trait
-from .trait_cards import BAMBOO_GROVE_TRAITS, LONG_DIGESTION, TERRITORIAL
+from .trait_cards import (
+    BAMBOO_GROVE_TRAITS,
+    BROOD_PARASITE,
+    FLIGHT_TRAITS,
+    LONG_DIGESTION,
+    TERRITORIAL,
+)
 
 
 @dataclass(frozen=True)
@@ -33,7 +39,15 @@ class ModuleDefinition:
             self.default_solo_symbol,
         )
 
+
 MODULE_DEFINITIONS: dict[str, ModuleDefinition] = {
+    # FLIGHT
+    FLIGHT: ModuleDefinition(
+        traits=tuple(FLIGHT_TRAITS),
+        promo_traits=BROOD_PARASITE,
+        solo_deck=FLIGHT_SOLO_CARDS,
+        food_values=FLIGHT_FOOD_VALUES,
+    ),
     # BAMBOO_GROVE
     BAMBOO_GROVE: ModuleDefinition(
         traits=tuple(BAMBOO_GROVE_TRAITS),

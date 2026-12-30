@@ -51,6 +51,39 @@ AVID_FORAGER = Trait(
     effect_id="avid_forager",
 )
 NATURE_TRAITS = [CLAWED, FAST, HORNED, OPPORTUNISTIC, PLATED, SCAVENGING, SOCIAL, TUSKED]
+# ----- Flight Traits -----
+# FLIGHT
+CAMOUFLAGED = Trait(
+    name="Camouflaged",
+    effect_id="camouflaged",
+    attack_modifier=1,
+    is_evasive=True,
+)
+FLOCKING = Trait(
+    name="Flocking",
+    effect_id="flocking",
+    defense_modifier=0,
+)
+GOOD_EYESIGHT = Trait(
+    name="Good Eyesight",
+    effect_id="good_eyesight",
+    defense_modifier=2,
+)
+NESTING = Trait(
+    name="Nesting",
+    effect_id="nesting",
+    defense_modifier=1,
+)
+SEED_DISPERSAL = Trait(
+    name="Seed Dispersal",
+    effect_id="seed_dispersal",
+)
+# Promo traits
+BROOD_PARASITE = Trait(
+    name="Brood Parasite",
+    effect_id="brood_parasite",
+)
+FLIGHT_TRAITS = [CAMOUFLAGED, FLOCKING, GOOD_EYESIGHT, NESTING, SEED_DISPERSAL]
 # ----- Bamboo Grove Traits -----
 # BAMBOO_GROVE
 ARBOREAL = Trait(

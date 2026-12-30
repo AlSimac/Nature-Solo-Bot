@@ -1,9 +1,14 @@
 from nature_solo_bot.game.model.trait_cards import (
     ARBOREAL,
+    CAMOUFLAGED,
+    FLOCKING,
     FOLIVORE,
+    GOOD_EYESIGHT,
     MONOPHAGOUS,
+    NESTING,
     OPPORTUNISTIC,
     ROOT_EATING,
+    SEED_DISPERSAL,
     SOCIAL,
     STALKING,
 )
@@ -188,8 +193,126 @@ NATURE_SOLO_CARDS = [
     SCAMP,
     SCAVENGER,
 ]
-# ----- Bamboo Grove Solo Species -----
+# FLIGHT
+# ----- Flight Solo Species -----
+CROW = SoloSpecies(
+    name="Crow",
+    add_trait=[OPPORTUNISTIC, SOCIAL],
+    effect_id=SoloEffect.CROW,
+    pink_symbols=[
+        Symbol(SymbolName.VULTURE),
+        Symbol(SymbolName.LEAF),
+        Symbol(SymbolName.SEEDLING, increase=SymbolIncrease.SIZE),
+        Symbol(SymbolName.CAT, increase=SymbolIncrease.POPULATION),
+    ],
+    pink_symbols_last_round=[
+        Symbol(SymbolName.VULTURE),
+        Symbol(SymbolName.LEAF, increase=SymbolIncrease.POPULATION),
+        Symbol(SymbolName.SEEDLING, increase=SymbolIncrease.SIZE),
+    ],
+    blue_symbols=[
+        Symbol(SymbolName.VULTURE),
+        Symbol(SymbolName.LEAF),
+        Symbol(SymbolName.SEEDLING),
+        Symbol(SymbolName.CAT, increase=SymbolIncrease.SIZE, make_hunter=True),
+    ],
+    blue_symbols_last_round=[
+        Symbol(SymbolName.VULTURE, make_hunter=True),
+        Symbol(SymbolName.LEAF),
+        Symbol(SymbolName.SEEDLING, increase=SymbolIncrease.POPULATION),
+    ],
+)
+FINCH = SoloSpecies(
+    name="Finch",
+    add_trait=[FLOCKING, SEED_DISPERSAL],
+    effect_id=SoloEffect.FINCH,
+    pink_symbols=[
+        Symbol(SymbolName.LEAF),
+        Symbol(SymbolName.SEEDLING),
+        Symbol(SymbolName.ARMADILLO, increase=SymbolIncrease.POPULATION),
+    ],
+    pink_symbols_last_round=[
+        Symbol(SymbolName.LEAF, increase=SymbolIncrease.POPULATION),
+        Symbol(SymbolName.VULTURE),
+        Symbol(SymbolName.GEAR, increase=SymbolIncrease.SIZE),
+    ],
+    blue_symbols=[
+        Symbol(SymbolName.LEAF),
+        Symbol(SymbolName.SEEDLING),
+        Symbol(SymbolName.GEAR, increase=SymbolIncrease.POPULATION),
+        Symbol(SymbolName.ARMADILLO),
+    ],
+    blue_symbols_last_round=[
+        Symbol(SymbolName.LEAF),
+        Symbol(SymbolName.VULTURE),
+        Symbol(SymbolName.GEAR, increase=SymbolIncrease.POPULATION),
+    ],
+)
+HAWK = SoloSpecies(
+    name="Hawk",
+    add_trait=[CAMOUFLAGED, GOOD_EYESIGHT],
+    effect_id=SoloEffect.HAWK,
+    pink_symbols=[
+        Symbol(SymbolName.GEAR),
+        Symbol(SymbolName.CAT, make_hunter=True),
+        Symbol(SymbolName.LEAF, increase=SymbolIncrease.SIZE),
+        Symbol(SymbolName.SEEDLING, increase=SymbolIncrease.POPULATION),
+        Symbol(SymbolName.VULTURE, increase=SymbolIncrease.SIZE, make_hunter=True),
+    ],
+    pink_symbols_last_round=[
+        Symbol(SymbolName.GEAR),
+        Symbol(SymbolName.CAT, make_hunter=True),
+        Symbol(SymbolName.LEAF, increase=SymbolIncrease.POPULATION),
+        Symbol(SymbolName.SEEDLING, increase=SymbolIncrease.POPULATION),
+    ],
+    blue_symbols=[
+        Symbol(SymbolName.GEAR, make_hunter=True),
+        Symbol(SymbolName.CAT, make_hunter=True),
+        Symbol(SymbolName.LEAF, increase=SymbolIncrease.POPULATION),
+        Symbol(SymbolName.SEEDLING),
+        Symbol(SymbolName.VULTURE, increase=SymbolIncrease.SIZE),
+    ],
+    blue_symbols_last_round=[
+        Symbol(SymbolName.ARMADILLO),
+        Symbol(SymbolName.CAT, make_hunter=True),
+        Symbol(SymbolName.LEAF, increase=SymbolIncrease.POPULATION),
+    ],
+)
+HERON = SoloSpecies(
+    name="Heron",
+    add_trait=[NESTING, CAMOUFLAGED],
+    effect_id=SoloEffect.HERON,
+    pink_symbols=[
+        Symbol(SymbolName.SEEDLING),
+        Symbol(SymbolName.GEAR),
+        Symbol(SymbolName.CAT, increase=SymbolIncrease.POPULATION),
+        Symbol(SymbolName.VULTURE, increase=SymbolIncrease.SIZE, make_hunter=True),
+    ],
+    pink_symbols_last_round=[
+        Symbol(SymbolName.SEEDLING),
+        Symbol(SymbolName.GEAR),
+        Symbol(SymbolName.CAT, increase=SymbolIncrease.POPULATION),
+    ],
+    blue_symbols=[
+        Symbol(SymbolName.SEEDLING),
+        Symbol(SymbolName.GEAR, make_hunter=True),
+        Symbol(SymbolName.CAT, increase=SymbolIncrease.SIZE),
+        Symbol(SymbolName.VULTURE, increase=SymbolIncrease.POPULATION),
+    ],
+    blue_symbols_last_round=[
+        Symbol(SymbolName.SEEDLING),
+        Symbol(SymbolName.GEAR, increase=SymbolIncrease.SIZE),
+        Symbol(SymbolName.CAT, increase=SymbolIncrease.POPULATION),
+    ],
+)
+FLIGHT_SOLO_CARDS = [
+    CROW,
+    FINCH,
+    HAWK,
+    HERON,
+]
 # BAMBOO_GROVE
+# ----- Bamboo Grove Solo Species -----
 CHI_CHI = SoloSpecies(
     name="Chi Chi",
     add_trait=[MONOPHAGOUS],

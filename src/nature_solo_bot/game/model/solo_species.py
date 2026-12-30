@@ -8,6 +8,12 @@ from .symbol import Symbol
 class SoloEffect(str, Enum):
     PREDATOR = "predator"
     PROPAGATOR = "propagator"
+    # FLIGHT
+    CROW = "crow"
+    FINCH = "finch"
+    HAWK = "hawk"
+    HERON = "heron"
+    # BAMBOO_GROVE
     CHI_CHI = "chi chi"
     CHOMPS = "chomps"
     FENG = "feng"

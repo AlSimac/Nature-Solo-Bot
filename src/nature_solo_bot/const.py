@@ -13,6 +13,7 @@ __all__ = [
 ]
 NATURE = "nature"
 # Modules
+FLIGHT = "flight"
 BAMBOO_GROVE = "bamboo_grove"
 # Mini-modules
 ELEPHANT_GRAVEYARD = "elephant_graveyard"
